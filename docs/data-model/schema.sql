@@ -1,6 +1,6 @@
 -- =============================================================================
 -- PostgreSQL schema — automotive-workshop-api
--- Generated from docs/entities.md
+-- Generated from docs/data-model/entities.md
 --
 -- Conventions:
 --   - snake_case for tables/columns.
@@ -50,7 +50,7 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 -- 'EM_DIAGNOSTICO', 'AGUARDANDO_APROVACAO', 'EM_EXECUCAO', 'FINALIZADA', 'ENTREGUE',
 -- 'CANCELADA') as the single deliberate exception to the "everything in English"
 -- convention; the exception was dropped so the whole domain speaks one language
--- (see docs/entities.md).
+-- (see docs/data-model/entities.md).
 -- A database created before that date still holds the old labels, so it matches
 -- no migration version and `scripts/migrate.sh baseline` refuses to adopt it.
 -- Back it up and migrate it in place first with:
@@ -246,7 +246,7 @@ COMMENT ON COLUMN service_orders.code IS 'Human-readable/sequential identifier o
 COMMENT ON COLUMN service_orders.customer_id IS 'Reference to the requesting Customer.';
 COMMENT ON COLUMN service_orders.vehicle_id IS 'Reference to the Vehicle being serviced.';
 COMMENT ON COLUMN service_orders.opened_at IS 'Date/time the service order was opened.';
-COMMENT ON COLUMN service_orders.status IS 'RECEIVED -> IN_DIAGNOSIS -> AWAITING_APPROVAL -> IN_PROGRESS -> COMPLETED -> DELIVERED; AWAITING_APPROVAL branches to CANCELED when the customer rejects the quote (see docs/entities.md).';
+COMMENT ON COLUMN service_orders.status IS 'RECEIVED -> IN_DIAGNOSIS -> AWAITING_APPROVAL -> IN_PROGRESS -> COMPLETED -> DELIVERED; AWAITING_APPROVAL branches to CANCELED when the customer rejects the quote (see docs/data-model/entities.md).';
 COMMENT ON COLUMN service_orders.notes IS 'Free-form notes about the service (e.g. customer report, vehicle condition).';
 COMMENT ON COLUMN service_orders.created_at IS 'Record creation date/time, generated automatically.';
 COMMENT ON COLUMN service_orders.updated_at IS 'Record last update date/time, generated automatically.';

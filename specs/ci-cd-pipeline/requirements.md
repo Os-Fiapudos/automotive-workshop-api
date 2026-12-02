@@ -190,7 +190,7 @@ organization admin's choice, BR4).
 - Deploying from CI to a persistent cluster. If the cluster decision moves to a cloud
   provider, only FP-35's cluster and the absence of the final destroy change (`design.md`
   §10); every stage from "configuration" on is unchanged.
-- Running `docs/seed.sql` in any deployed environment (FP-33 BR11): the administrator comes
+- Running `docs/data-model/seed.sql` in any deployed environment (FP-33 BR11): the administrator comes
   from `/bootstrap-admin`, and the smoke test needs no other data.
 
 ## 7. Open question — closed

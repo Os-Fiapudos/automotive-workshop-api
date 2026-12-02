@@ -103,7 +103,7 @@ Startup order (what waits for what):
 | --- | --- | --- |
 | `db` | — | running, `healthy` (`pg_isready`) |
 | `migrate` | `db` healthy | exits 0 (applies `migrations/`); a failure keeps `api` down |
-| `seed` | `migrate` exit 0 | exits 0 (`docs/seed.sql`, idempotent); nothing waits on it |
+| `seed` | `migrate` exit 0 | exits 0 (`docs/data-model/seed.sql`, idempotent); nothing waits on it |
 | `api` | `db` healthy + `migrate` exit 0 | running, `healthy` (`/health`) |
 | `adminer` | `db` healthy | running |
 | `swagger-ui` | — | running |

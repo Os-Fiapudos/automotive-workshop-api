@@ -3,7 +3,7 @@
 Each task references the `design.md` section it implements.
 
 1. **Schema** (design.md §0) — add `stock_movement_type` enum and `stock_movements` table
-   to `docs/schema.sql`, plus indexes. Update `docs/entities.md` with the new `StockMovement`
+   to `docs/data-model/schema.sql`, plus indexes. Update `docs/data-model/entities.md` with the new `StockMovement`
    entity and `StockMovementType` enum. Recreate the local Docker volume to apply it.
 2. **Domain** (design.md §2) — new `stockusage_model.go`: `StockMovementType`,
    `StockMovement`, `StockUsageItem`, `validateStockUsageItems`.

@@ -2,9 +2,9 @@
 
 Each task references the `design.md` section it implements.
 
-1. **Schema** (design.md §1.3, §1.4, §4) — update `docs/schema.sql`: redefine
+1. **Schema** (design.md §1.3, §1.4, §4) — update `docs/data-model/schema.sql`: redefine
    `audit_services` (drop `event`/`occurred_at`, add `started_at`/`ended_at`), drop the
-   `audit_event` enum, add `'delivery'` to `history_event`. Update `docs/entities.md`'s
+   `audit_event` enum, add `'delivery'` to `history_event`. Update `docs/data-model/entities.md`'s
    `AuditServices` section to match. Recreate the local Docker volume to apply it.
 2. **Domain — `ServiceOrder`** (design.md §2.1) — add `StatusInProgress`/`StatusCompleted`/
    `StatusDelivered` consts and `finalize()`/`deliver()` methods to `model.go`.

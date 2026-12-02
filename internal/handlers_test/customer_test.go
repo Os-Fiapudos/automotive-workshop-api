@@ -168,7 +168,7 @@ func decodeBody(t *testing.T, response *http.Response, out any) {
 // --- tests -----------------------------------------------------------
 
 // TestCustomerRoutesRequireAuth guards against VULN-01
-// (docs/owasp-vulnerability-and-coverage-report.md): GET
+// (docs/security/owasp-vulnerability-and-coverage-report.md): GET
 // /api/v1/customers/document/{document} used to return a customer's name,
 // phone and e-mail to anyone who could produce a valid-looking CPF/CNPJ,
 // with no credential at all. Every customer route must now reject a request

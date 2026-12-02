@@ -46,7 +46,7 @@ Each task references the `design.md` section it implements.
 
 ## 6. Documentation
 
-- [x] `docs/openapi.yaml`: endpoint, header, three status values, notes, reduced response,
+- [x] `docs/api/openapi.yaml`: endpoint, header, three status values, notes, reduced response,
       error responses.
 - [x] README, `CLAUDE.md`, `specs/architecture.md` mentions of the new secret/route.
 

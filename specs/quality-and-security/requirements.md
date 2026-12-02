@@ -60,7 +60,7 @@ decision, not part of this delivery.
 
 ### 3.1 Measured baseline (2026-08-24)
 
-Measured with a clean PostgreSQL 16 database (`docs/schema.sql` + `docs/seed.sql` applied)
+Measured with a clean PostgreSQL 16 database (`docs/data-model/schema.sql` + `docs/data-model/seed.sql` applied)
 and `go test ./... -coverpkg=<package>`, so that the integration tests in
 `internal/handlers_test/` — a separate package — count towards the slice they exercise:
 
@@ -155,7 +155,7 @@ Recorded per `specs/README.md` §1 — these were decided with the requester, no
    `-coverpkg`, build fails below the threshold.
 2. **Which tools for RNF09** → `govulncheck` (dependencies) and `gosec` (SAST). Trivy,
    CodeQL, and Dependabot were considered and declined for this delivery.
-3. **Where the deliverable lives** → `docs/security-report.md`, versioned, alongside the
+3. **Where the deliverable lives** → `docs/security/security-report.md`, versioned, alongside the
    other project documents.
 4. **Whether findings get fixed** → yes, when the fix is safe and respects the Go 1.22
    ceiling; anything architectural becomes justified residual risk.
@@ -170,7 +170,7 @@ Recorded here rather than left implicit in the code:
 - **Every dependency finding is blocked by the Go 1.22 ceiling.** The fixed versions of both
   vulnerable modules (`pgx` v5.9.2, `x/text` v0.39.0) declare `go 1.25`, and the advisory for
   the pgx SQL-injection issue lists no backport. Under BR-Q8 and `CLAUDE.md` §2 they cannot
-  be applied here, so they became residual risks R1/R2 in `docs/security-report.md` with
+  be applied here, so they became residual risks R1/R2 in `docs/security/security-report.md` with
   raising the project's Go version recorded as the recommended follow-up. That upgrade stays
   out of scope (§7): it changes the build for every feature and is the team's decision.
 - **Follow-up taken the same day.** The CI `security` job failed on those two advisories, and
@@ -178,5 +178,5 @@ Recorded here rather than left implicit in the code:
   Applied: `go.mod`, `Dockerfile`, and the `build`/`coverage` CI jobs moved to 1.25; `pgx` to
   v5.10.0 and `golang.org/x/text` to v0.41.0. `govulncheck` reports no vulnerabilities under
   the toolchain CI builds with, and the gate figures did not move. Recorded in
-  `docs/security-report.md` §6.1; `CLAUDE.md` §2 and §15 were updated, since the 1.22 ceiling
+  `docs/security/security-report.md` §6.1; `CLAUDE.md` §2 and §15 were updated, since the 1.22 ceiling
   they documented is no longer the rule.

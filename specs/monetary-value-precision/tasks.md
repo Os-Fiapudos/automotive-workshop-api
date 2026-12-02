@@ -57,7 +57,7 @@ F2-US13 story (`requirements.md` §0); all tasks done on that date.
 
 - [x] `go build ./...`, `go vet ./...`, `go test ./...` pass, without `DATABASE_URL` and
       against a real Postgres (no skipped tests); `scripts/coverage.sh` passes.
-- [x] `docs/openapi.yaml` — types unchanged (`number`); request money fields document the
+- [x] `docs/api/openapi.yaml` — types unchanged (`number`); request money fields document the
       limit and rejection policy, response fields the exact representation.
 - [x] `CLAUDE.md` §3 and `specs/architecture.md` — `internal/shared/money` added,
       `internal/shared/database` notes the NUMERIC conversion.

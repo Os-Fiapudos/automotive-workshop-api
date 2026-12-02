@@ -2,7 +2,7 @@
 
 Este log registra as decisões tomadas durante a estória F2-US01: o que foi decidido,
 quando, as alternativas consideradas, por quê, e onde está a evidência. As decisões
-técnicas detalhadas estão na spec ([`specs/service-order-architecture-refactor/`](../specs/service-order-architecture-refactor/),
+técnicas detalhadas estão na spec ([`specs/service-order-architecture-refactor/`](../../specs/service-order-architecture-refactor/),
 `requirements.md` §7 e `design.md` §9); aqui fica a visão cronológica, inclusive das
 decisões de processo e de branches, que não cabem na spec.
 
@@ -30,13 +30,13 @@ decisões de processo e de branches, que não cabem na spec.
   - A ignorava violações baratas de corrigir.
   - A estória permite "corrigir **ou** rever explicitamente o escopo".
 - **Quem:** o usuário, após a análise de trade-offs.
-- **Evidência:** spec §7.2; `docs/architecture-dependency-map.md`; decisão 22 em `specs/architecture.md`.
+- **Evidência:** spec §7.2; `docs/architecture/architecture-dependency-map.md`; decisão 22 em `specs/architecture.md`.
 - **Atenção:** o PO e o time devem validar no review, porque a estória diz que "só mover pastas de OS não prova conformidade da aplicação inteira".
 
 ### D03 ✅ O que conta como violação nos outros módulos
 - **Decisão:** um `dto.go` importar `apierror` **não** é violação, porque DTO já é código da camada HTTP. A violação real era a porta de repositório declarada no adapter (`repository.go`), e não no consumidor (`service.go`), em customer, vehicle e product. A porta foi movida para o consumidor.
 - **Por quê:** o inventário arquivo a arquivo mostrou que nenhum arquivo de regra de negócio importa infraestrutura. A proposta inicial ("tirar o apierror dos DTOs") foi corrigida com base nessa evidência.
-- **Evidência:** commit `47d4e41`; `docs/architecture-dependency-map.md` §2.
+- **Evidência:** commit `47d4e41`; `docs/architecture/architecture-dependency-map.md` §2.
 
 ### D04 ✅ Gate de cobertura agregado
 - **Decisão:** a meta de 80% vale para o **agregado** de `service-order/...`, e não para cada subpacote. Os subpacotes aparecem no relatório só como informação.

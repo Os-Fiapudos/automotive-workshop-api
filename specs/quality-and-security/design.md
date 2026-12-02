@@ -11,7 +11,7 @@ This feature adds no runtime code. It adds three things around the existing syst
 scripts/coverage.sh        → measures and enforces RNF06 (BR-Q1, BR-Q2)
 scripts/security-scan.sh   → runs the RNF09 scanners locally (BR-Q3)
 .github/workflows/ci.yml   → two new jobs: coverage, security
-docs/security-report.md    → the mandatory deliverable (BR-Q3..BR-Q6)
+docs/security/security-report.md    → the mandatory deliverable (BR-Q3..BR-Q6)
 internal/handlers_test/sensitive_data_test.go → automated proof of BR-Q7 / RNF08
 ```
 
@@ -117,8 +117,8 @@ coverage:
       with: { go-version: "1.22", cache: false }
     - name: Apply schema and seed
       run: |
-        psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/schema.sql
-        psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/seed.sql
+        psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/data-model/schema.sql
+        psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/data-model/seed.sql
       env: { DATABASE_URL: "postgres://workshop:workshop@localhost:5432/automotive_workshop?sslmode=disable" }
     - name: Coverage
       run: scripts/coverage.sh
@@ -133,7 +133,7 @@ coverage:
 
 Three details that are not optional:
 
-- **The seed is a prerequisite, not a convenience.** `docs/seed.sql` inserts the
+- **The seed is a prerequisite, not a convenience.** `docs/data-model/seed.sql` inserts the
   administrative user the auth integration tests log in as. Without it,
   `TestLoginWithValidCredentials` fails and the failure cascades through every test that
   needs an authenticated request. This was measured on 2026-08-24 against a clean
@@ -267,7 +267,7 @@ These are ordinary tests for real behavior; none is written to game the metric. 
 measurement lands short of 80% after them, the remaining gap is closed by testing more
 behavior — never by narrowing `-coverpkg` or excluding files.
 
-## 6. The deliverable — `docs/security-report.md` (BR-Q3..BR-Q6, AC07..AC11, AC13)
+## 6. The deliverable — `docs/security/security-report.md` (BR-Q3..BR-Q6, AC07..AC11, AC13)
 
 Markdown, versioned in `docs/` beside `entities.md` and `schema.sql`, structured so it can
 be exported into the final delivery PDF unchanged.
@@ -299,9 +299,9 @@ what the tools output. Each is a finding of this analysis, not a task to fix her
 
 | Risk | Why it is not fixed here | Residual risk |
 |------|--------------------------|---------------|
-| No migration tool (`CLAUDE.md` §14) | Adopting one is its own decision | An existing database silently drifts from `docs/schema.sql`, which is all `CREATE TABLE IF NOT EXISTS` and therefore cannot alter an existing table. Observed in practice: a local volume missing `service_order_tracking_tokens` and missing `quotes.version` / `sent_at` / `sent_version` produced 52 integration-test failures. CI is unaffected (fresh database per run); shared environments are not. |
+| No migration tool (`CLAUDE.md` §14) | Adopting one is its own decision | An existing database silently drifts from `docs/data-model/schema.sql`, which is all `CREATE TABLE IF NOT EXISTS` and therefore cannot alter an existing table. Observed in practice: a local volume missing `service_order_tracking_tokens` and missing `quotes.version` / `sent_at` / `sent_version` produced 52 integration-test failures. CI is unaffected (fresh database per run); shared environments are not. |
 | `sslmode=disable` in local configuration | Correct for local Docker | Must not reach production; documented as a deployment precondition |
-| Development credentials in the repository (`admin123` in `docs/openapi.yaml` and the integration tests, `workshop:workshop` in the compose defaults) | They are documented dev-only fixtures, not secrets, and the tests need deterministic credentials | Low, but they must never be reused in a deployed environment. Real secrets stay in `.env`, which is git-ignored. |
+| Development credentials in the repository (`admin123` in `docs/api/openapi.yaml` and the integration tests, `workshop:workshop` in the compose defaults) | They are documented dev-only fixtures, not secrets, and the tests need deterministic credentials | Low, but they must never be reused in a deployed environment. Real secrets stay in `.env`, which is git-ignored. |
 | Authorization (roles/permissions, 403) not implemented (`CLAUDE.md` §13) | Out of MVP scope | Any valid token reaches any protected route |
 | Customer routes not wrapped in `RequireAuth` (open decision, `CLAUDE.md` §17.2) | Cross-feature behavioral change requiring its own decision | Customer data is reachable without authentication |
 | Two competing error envelopes, `httpx` vs `apierror` (open decision, `CLAUDE.md` §17.1) | Migrating `auth` changes its 401/500 response bodies | Inconsistent error contract; no data exposure |
@@ -310,7 +310,7 @@ what the tools output. Each is a finding of this analysis, not a task to fix her
 
 - **`README.md`**: the "Tests" section is corrected and extended. It currently says the
   integration tests skip without a reachable database, which is true, but omits that they
-  need `docs/seed.sql` applied to actually pass. New content: the full local flow
+  need `docs/data-model/seed.sql` applied to actually pass. New content: the full local flow
   (compose up → schema → seed → `go test`), `scripts/coverage.sh`, and
   `scripts/security-scan.sh`, each with the environment variables it needs.
 - **`CLAUDE.md` §7**: "no additional linter is configured … **to be defined**" becomes a

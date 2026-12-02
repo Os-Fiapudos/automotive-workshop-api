@@ -16,7 +16,7 @@ var (
 	// ErrDuplicateEmail is returned when an e-mail already belongs to a
 	// different customer. Unlike ErrDuplicateDocument, there is no
 	// application-level pre-check for this — ux_customers_email (a
-	// pre-existing database invariant, see docs/schema.sql) is the only
+	// pre-existing database invariant, see docs/data-model/schema.sql) is the only
 	// guard, mapped from its unique-constraint violation by
 	// PostgresCustomerRepository (see requirements.md §3.4.1).
 	ErrDuplicateEmail = errors.New("email already belongs to another customer")

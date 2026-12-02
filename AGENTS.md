@@ -23,8 +23,8 @@ It also keeps audit trails: history of service order status changes
 (`AuditServices`).
 
 The full domain model (entities, fields, enums) is documented in
-[docs/entities.md](docs/entities.md); the corresponding PostgreSQL schema in
-[docs/schema.sql](docs/schema.sql).
+[docs/data-model/entities.md](docs/data-model/entities.md); the corresponding PostgreSQL schema in
+[docs/data-model/schema.sql](docs/data-model/schema.sql).
 
 **Current state**: the skeleton stage is over. The HTTP server (stdlib `net/http`, no
 framework) exposes `/health` plus the implemented vertical slices:
@@ -56,7 +56,7 @@ an empty placeholder.
 `POST /api/v1/service-orders`, are now wrapped in `middleware.RequireAuth` like every other
 protected route, closing the two open decisions this section and section 17 used to record.
 The trigger was a concrete exploit path found during a security review
-([docs/owasp-vulnerability-and-coverage-report.md](docs/owasp-vulnerability-and-coverage-report.md),
+([docs/security/owasp-vulnerability-and-coverage-report.md](docs/security/owasp-vulnerability-and-coverage-report.md),
 VULN-01/VULN-02): `GET /api/v1/customers/document/{document}` returned a customer's name,
 phone and e-mail to anyone able to produce a valid-looking CPF/CNPJ, with no credential at
 all, and the unauthenticated order-creation route accepted that same CPF/CNPJ (or a license
@@ -75,7 +75,7 @@ the rule, same convention already used for the Go 1.22→1.25 note in section 2.
   `go` directive (and its transitive dependencies') doesn't exceed 1.25.
   **Changed on 2026-08-24, from 1.22.** The project was pinned to Go 1.22 and several
   dependencies were deliberately held back to stay under that ceiling. The security analysis
-  in [docs/security-report.md](docs/security-report.md) showed the pin had become the
+  in [docs/security/security-report.md](docs/security/security-report.md) showed the pin had become the
   project's largest vulnerability source: 28 reachable vulnerabilities under Go 1.22.12, and
   it blocked the fix for a High-severity SQL-injection advisory in `pgx`. Raising the line to
   1.25 took the reachable count to zero. Historical notes about the 1.22 ceiling in
@@ -94,7 +94,7 @@ the rule, same convention already used for the Go 1.22→1.25 note in section 2.
   (e.g. `"POST /api/v1/customers"`, `"POST /api/v1/auth/login"`). No third-party web
   framework/router — both implemented features confirmed the stdlib mux is sufficient; do
   not add a router dependency without a concrete reason the stdlib mux can't handle.
-- **Database**: PostgreSQL 16, schema versioned in [docs/schema.sql](docs/schema.sql)
+- **Database**: PostgreSQL 16, schema versioned in [docs/data-model/schema.sql](docs/data-model/schema.sql)
   (UUID via `pgcrypto`, native enums, sequential `code` via
   `GENERATED ALWAYS AS IDENTITY`). Accessed via `pgx v5` (`pgxpool.Pool`), no ORM/query
   builder — one shared pool built by `internal/shared/database.NewPool` and injected into
@@ -165,7 +165,7 @@ narrow ports they declare in `ports.go`) ← `adapter/postgres`, `adapter/httpap
 `adapter/notifier` (pgx, HTTP and e-mail). Composition happens in `cmd/api`
 (`wiring.go`). The other implemented features keep the flat layout; that their packages
 mix HTTP, SQL and rules is recorded technical debt, not a pattern to copy — see
-[docs/architecture-dependency-map.md](docs/architecture-dependency-map.md) and
+[docs/architecture/architecture-dependency-map.md](docs/architecture/architecture-dependency-map.md) and
 [specs/service-order-architecture-refactor/](specs/service-order-architecture-refactor/).
 
 Infrastructure layers are implemented: database connection (`internal/shared/database`, pgx
@@ -202,14 +202,14 @@ docker compose down -v
 docker compose up -d
 ```
 
-`docs/seed.sql` is mounted as `/docker-entrypoint-initdb.d/02-seed.sql`, so it runs
+`docs/data-model/seed.sql` is mounted as `/docker-entrypoint-initdb.d/02-seed.sql`, so it runs
 automatically after `schema.sql` on the initial creation of the volume. To re-apply it to an
 existing volume (it is idempotent via `ON CONFLICT DO NOTHING`) — it includes two
 administrative users (`admin@workshop.local` / `admin123` and
 `soat-architecture@workshop.local` / `soat-architecture`, both dev/evaluation-only,
 bcrypt-hashed at insert time):
 ```bash
-docker compose cp docs/seed.sql db:/tmp/seed.sql
+docker compose cp docs/data-model/seed.sql db:/tmp/seed.sql
 docker compose exec db psql -U workshop -d automotive_workshop -f /tmp/seed.sql
 ```
 
@@ -243,7 +243,7 @@ DATABASE_URL='postgres://workshop:workshop@localhost:5432/automotive_workshop?ss
   CI by the `security` job and locally by `scripts/security-scan.sh`, both pinned to exact
   versions and executed via `go run <module>@<version>` so they never enter `go.mod` (see
   [specs/quality-and-security/](specs/quality-and-security/)). Findings and residual risks
-  are recorded in [docs/security-report.md](docs/security-report.md).
+  are recorded in [docs/security/security-report.md](docs/security/security-report.md).
 - `scripts/coverage.sh` — enforces RNF06 (≥80% statement coverage on `service-order`,
   `product`, and `service-order-tracking`; `service-order` is gated as one aggregate over
   `service-order/...`, so its sub-packages can never drop out of the gate), run in CI by
@@ -261,7 +261,7 @@ DATABASE_URL='postgres://workshop:workshop@localhost:5432/automotive_workshop?ss
 
 - **Domain language**: entity, field, status, and enum names are in **English**
   (`Customer`, `Vehicle`, `ServiceOrder`, `PART`, etc.), mirroring
-  [docs/entities.md](docs/entities.md). Keep this naming consistent across Go, the
+  [docs/data-model/entities.md](docs/data-model/entities.md). Keep this naming consistent across Go, the
   database, and documentation — do not translate part of the code back to Portuguese.
   - **No exception since 2026-08-26**: `ServiceOrder.status` values used to be the one
     deliberate carve-out, kept in Portuguese by product decision. They were renamed to
@@ -269,7 +269,7 @@ DATABASE_URL='postgres://workshop:workshop@localhost:5432/automotive_workshop?ss
     `AGUARDANDO_APROVACAO` → `AWAITING_APPROVAL`, `EM_EXECUCAO` → `IN_PROGRESS`,
     `FINALIZADA` → `COMPLETED`, `ENTREGUE` → `DELIVERED`, `CANCELADA` → `CANCELED`), so
     the English convention now holds with no carve-out. This was a breaking API change and
-    a Postgres enum rename — see the migration note in `docs/schema.sql`. Historical notes
+    a Postgres enum rename — see the migration note in `docs/data-model/schema.sql`. Historical notes
     in `specs/service-order-*/` still quoting the Portuguese values are records of the
     decision as it stood when they were written, same convention as section 2's Go
     1.22→1.25 note.
@@ -285,7 +285,7 @@ DATABASE_URL='postgres://workshop:workshop@localhost:5432/automotive_workshop?ss
     Historical notes in `specs/product-management/` and `specs/service-order-stock-usage/`
     still quoting the old `/produtos` paths are records of the decision as it stood when
     they were written, same convention as section 2's Go 1.22→1.25 note.
-- **Database** (conventions already in effect in `docs/schema.sql`):
+- **Database** (conventions already in effect in `docs/data-model/schema.sql`):
   - `snake_case` for tables and columns.
   - `id UUID` (technical key, `gen_random_uuid()`) as PRIMARY KEY.
   - `code BIGINT GENERATED ALWAYS AS IDENTITY` as the human-readable sequential
@@ -364,7 +364,7 @@ DATABASE_URL='postgres://workshop:workshop@localhost:5432/automotive_workshop?ss
    injects dependencies (e.g. database connection), and registers the routes exposed by each
    feature. Business logic, request parsing, or data access must not live in `main.go`.
 5. **Schema and domain as source of truth.** The Go data model must faithfully reflect
-   [docs/entities.md](docs/entities.md) and [docs/schema.sql](docs/schema.sql).
+   [docs/data-model/entities.md](docs/data-model/entities.md) and [docs/data-model/schema.sql](docs/data-model/schema.sql).
 
 ## 10. Rules for creating new features
 
@@ -379,7 +379,7 @@ DATABASE_URL='postgres://workshop:workshop@localhost:5432/automotive_workshop?ss
   explicitly resolved, don't add a third implementation either.)
 - Every new route is registered from `cmd/api/main.go`, without business logic in it.
 - Any new field/entity must be reflected together in
-  [docs/entities.md](docs/entities.md), [docs/schema.sql](docs/schema.sql), and in the Go
+  [docs/data-model/entities.md](docs/data-model/entities.md), [docs/data-model/schema.sql](docs/data-model/schema.sql), and in the Go
   code — the three must not diverge.
 
 ## 11. Rules for tests
@@ -441,9 +441,9 @@ DATABASE_URL='postgres://workshop:workshop@localhost:5432/automotive_workshop?ss
 
 ## 14. Database and migration rules
 
-- The schema is defined in [docs/schema.sql](docs/schema.sql) and applied automatically by
+- The schema is defined in [docs/data-model/schema.sql](docs/data-model/schema.sql) and applied automatically by
   Postgres only on the **initial creation of the Docker volume**
-  (`docker-entrypoint-initdb.d`, as `01-schema.sql`; [docs/seed.sql](docs/seed.sql) is
+  (`docker-entrypoint-initdb.d`, as `01-schema.sql`; [docs/data-model/seed.sql](docs/data-model/seed.sql) is
   mounted next to it as `02-seed.sql` and runs right after). There is no migration tool (e.g. `golang-migrate`,
   `goose`) configured in the project today. **To be defined**: incremental migration
   strategy for when the schema needs to evolve after the volume already exists in
@@ -453,13 +453,13 @@ DATABASE_URL='postgres://workshop:workshop@localhost:5432/automotive_workshop?ss
   docker compose down -v
   docker compose up -d
   ```
-- Any schema change must keep [docs/entities.md](docs/entities.md),
-  [docs/schema.sql](docs/schema.sql), and [docs/seed.sql](docs/seed.sql) in sync with each
+- Any schema change must keep [docs/data-model/entities.md](docs/data-model/entities.md),
+  [docs/data-model/schema.sql](docs/data-model/schema.sql), and [docs/data-model/seed.sql](docs/data-model/seed.sql) in sync with each
   other.
 - Schema conventions already in effect (see section 8): `snake_case`, `id UUID` +
   `code BIGINT IDENTITY`, `created_at`/`updated_at` on registry entities, native Postgres
   enums documented with `COMMENT ON`. Follow this pattern for any new table.
-- `docs/seed.sql` uses fixed IDs with `ON CONFLICT DO NOTHING` to be re-runnable without
+- `docs/data-model/seed.sql` uses fixed IDs with `ON CONFLICT DO NOTHING` to be re-runnable without
   duplicating data — keep this property when adding new sample data.
 
 ## 15. Rules specific to working with Go

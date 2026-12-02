@@ -7,7 +7,7 @@ import (
 )
 
 // ServiceExecution is the Go name for the AuditServices entity
-// (docs/entities.md) — one row per execution of a service within a service
+// (docs/data-model/entities.md) — one row per execution of a service within a service
 // order, tracking its own start and end. Introduced by
 // specs/service-order-execution/ (requirements.md §6, design.md §2.2), the
 // first feature to implement this previously schema-only entity.

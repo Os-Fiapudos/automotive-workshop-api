@@ -46,7 +46,7 @@ Each task references the `design.md` section it implements.
 
 ## 7. Documentation (`design.md` §3)
 
-- [x] `docs/openapi.yaml`: new path, query parameters, response schema, `bearerAuth`.
+- [x] `docs/api/openapi.yaml`: new path, query parameters, response schema, `bearerAuth`.
 - [x] `specs/architecture.md`: addendum note recording the new endpoint.
 
 ## 8. Verification

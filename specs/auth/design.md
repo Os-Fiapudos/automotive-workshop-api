@@ -32,7 +32,7 @@ sufficient at the current route count.
 
 ## 3. Data model (FR5, BR1)
 
-New `users` table in [docs/schema.sql](../../docs/schema.sql), following the established
+New `users` table in [docs/data-model/schema.sql](../../docs/data-model/schema.sql), following the established
 conventions (snake_case, `id UUID`, `code BIGINT IDENTITY`, timestamps + `set_updated_at`
 trigger, `COMMENT ON`):
 
@@ -50,8 +50,8 @@ CREATE TABLE IF NOT EXISTS users (
 
 - `users` must also be added to the table array of the `set_updated_at` trigger block at
   the end of `schema.sql` (it enumerates tables explicitly).
-- `docs/entities.md` gains the corresponding `User` entity section.
-- `docs/seed.sql` gains one initial administrative user (FR5):
+- `docs/data-model/entities.md` gains the corresponding `User` entity section.
+- `docs/data-model/seed.sql` gains one initial administrative user (FR5):
   `admin@workshop.local`, password `admin123` **for local development only**, stored as a
   bcrypt hash (AC5), inserted idempotently (`ON CONFLICT DO NOTHING`) like the rest of the
   seed. The plaintext dev password is documented in the seed comment, never in code or logs.

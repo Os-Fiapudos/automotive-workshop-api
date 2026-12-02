@@ -85,8 +85,8 @@ creates the schema, with the API waiting for it. The helper images (`adminer`,
 7. **Compose.** From a fresh clone, `cp .env.example .env && docker compose up -d` starts
    `db` → `migrate` → `api`, plus `seed`, `adminer`, `swagger-ui` and `n8n` (FP-30); the API starts only
    after migrations succeed (FP-33) and reaches `healthy`. Swagger UI serves
-   `docs/openapi.yaml`; the API collections (`bruno/`, `docs/postman-collection.json`,
-   `docs/insomnia-collection.json`) are documented. The startup order, what each service
+   `docs/api/openapi.yaml`; the API collections (`bruno/`, `docs/api/postman-collection.json`,
+   `docs/api/insomnia-collection.json`) are documented. The startup order, what each service
    waits for, and every host port are documented.
 8. **Secrets.** Required secrets (`JWT_SECRET`, `EXTERNAL_NOTIFICATION_SECRET`, and
    `EXTERNAL_STATUS_UPDATE_SECRET` since FP-30) make

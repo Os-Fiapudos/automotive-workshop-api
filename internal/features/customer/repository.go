@@ -19,7 +19,7 @@ import (
 // customers.email violations apart.
 const postgresUniqueViolation = "23505"
 
-// Names of the unique constraints declared in docs/schema.sql that this
+// Names of the unique constraints declared in docs/data-model/schema.sql that this
 // repository's writes can violate.
 const (
 	documentUniqueConstraint = "ux_customers_document"

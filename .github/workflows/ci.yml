@@ -20,7 +20,7 @@ env:
   # Pinned scanner versions (specs/quality-and-security/design.md §3.2). Both are run with
   # `go run <module>@<version>`, which ignores the project's go.mod: the module keeps its
   # Go 1.22 ceiling and gains no tool dependency. Keep these in sync with
-  # scripts/security-scan.sh and with the versions recorded in docs/security-report.md.
+  # scripts/security-scan.sh and with the versions recorded in docs/security/security-report.md.
   GOVULNCHECK_VERSION: v1.7.0
   GOSEC_VERSION: v2.28.0
   # govulncheck reports standard-library advisories for the toolchain it runs on, so the
@@ -82,7 +82,7 @@ jobs:
       - name: Apply migrations and seed
         run: |
           scripts/migrate.sh up
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/seed.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/data-model/seed.sql
       - name: Measure and enforce coverage
         run: scripts/coverage.sh
         env:
@@ -94,7 +94,7 @@ jobs:
           path: coverage/
 
   # specs/database-migrations/design.md §8: on throwaway containers, checks that the
-  # migration chain equals docs/schema.sql, re-runs as a no-op, reverts cleanly, adopts a
+  # migration chain equals docs/data-model/schema.sql, re-runs as a no-op, reverts cleanly, adopts a
   # Fase 1 database without losing data, refuses a database that matches no version, and
   # fails closed (and recovers) on a broken migration.
   migrations:

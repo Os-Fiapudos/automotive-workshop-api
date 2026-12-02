@@ -50,7 +50,7 @@ type Store interface {
 }
 
 // Catalog holds the catalog's business rules. It is named Catalog, not Service,
-// because Service is the domain entity of this slice (docs/entities.md).
+// because Service is the domain entity of this slice (docs/data-model/entities.md).
 type Catalog struct {
 	store Store
 }

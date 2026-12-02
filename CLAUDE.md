@@ -23,8 +23,8 @@ It also keeps audit trails: history of service order status changes
 (`AuditServices`).
 
 The full domain model (entities, fields, enums) is documented in
-[docs/entities.md](docs/entities.md); the corresponding PostgreSQL schema in
-[docs/schema.sql](docs/schema.sql).
+[docs/data-model/entities.md](docs/data-model/entities.md); the corresponding PostgreSQL schema in
+[docs/data-model/schema.sql](docs/data-model/schema.sql).
 
 **Current state**: the skeleton stage is over. The HTTP server (stdlib `net/http`, no
 framework) exposes `/health` plus the implemented vertical slices:
@@ -47,7 +47,7 @@ covers the others through its addenda and decision 22.
 
 These slices are backed by a real Postgres connection (`pgx/v5` via
 `internal/shared/database`), with unit tests alongside the code and integration tests in
-`internal/handlers_test/`. Every business entity in `docs/entities.md` is now backed by an
+`internal/handlers_test/`. Every business entity in `docs/data-model/entities.md` is now backed by an
 implemented feature — `internal/features/user/` (singular, unrelated to `auth`'s `users`
 table — an unfortunately similar name, see the note in section 3) remains an empty
 placeholder.
@@ -56,7 +56,7 @@ placeholder.
 `POST /api/v1/service-orders`, are now wrapped in `middleware.RequireAuth` like every other
 protected route, closing the two open decisions this section and section 17 used to record.
 The trigger was a concrete exploit path found during a security review
-([docs/owasp-vulnerability-and-coverage-report.md](docs/owasp-vulnerability-and-coverage-report.md),
+([docs/security/owasp-vulnerability-and-coverage-report.md](docs/security/owasp-vulnerability-and-coverage-report.md),
 VULN-01/VULN-02): `GET /api/v1/customers/document/{document}` returned a customer's name,
 phone and e-mail to anyone able to produce a valid-looking CPF/CNPJ, with no credential at
 all, and the unauthenticated order-creation route accepted that same CPF/CNPJ (or a license
@@ -75,7 +75,7 @@ the rule, same convention already used for the Go 1.22→1.25 note in section 2.
   `go` directive (and its transitive dependencies') doesn't exceed 1.26.
   **Changed on 2026-08-24, from 1.22.** The project was pinned to Go 1.22 and several
   dependencies were deliberately held back to stay under that ceiling. The security analysis
-  in [docs/security-report.md](docs/security-report.md) showed the pin had become the
+  in [docs/security/security-report.md](docs/security/security-report.md) showed the pin had become the
   project's largest vulnerability source: 28 reachable vulnerabilities under Go 1.22.12, and
   it blocked the fix for a High-severity SQL-injection advisory in `pgx`. Raising the line to
   1.25 took the reachable count to zero. Historical notes about the 1.22 ceiling in
@@ -108,7 +108,7 @@ the rule, same convention already used for the Go 1.22→1.25 note in section 2.
   (e.g. `"POST /api/v1/customers"`, `"POST /api/v1/auth/login"`). No third-party web
   framework/router — both implemented features confirmed the stdlib mux is sufficient; do
   not add a router dependency without a concrete reason the stdlib mux can't handle.
-- **Database**: PostgreSQL 16, schema versioned in [docs/schema.sql](docs/schema.sql)
+- **Database**: PostgreSQL 16, schema versioned in [docs/data-model/schema.sql](docs/data-model/schema.sql)
   (UUID via `pgcrypto`, native enums, sequential `code` via
   `GENERATED ALWAYS AS IDENTITY`). Accessed via `pgx v5` (`pgxpool.Pool`), no ORM/query
   builder — one shared pool built by `internal/shared/database.NewPool` and injected into
@@ -225,7 +225,7 @@ narrow ports they declare in `ports.go`) ← `adapter/postgres`, `adapter/httpap
 `adapter/notifier` (pgx, HTTP and e-mail). Composition happens in `cmd/api`
 (`wiring.go`). The other implemented features keep the flat layout; that their packages
 mix HTTP, SQL and rules is recorded technical debt, not a pattern to copy — see
-[docs/architecture-dependency-map.md](docs/architecture-dependency-map.md) and
+[docs/architecture/architecture-dependency-map.md](docs/architecture/architecture-dependency-map.md) and
 [specs/service-order-architecture-refactor/](specs/service-order-architecture-refactor/).
 
 Infrastructure layers are implemented: database connection (`internal/shared/database`, pgx
@@ -252,13 +252,13 @@ cp .env.example .env
 docker compose up -d
 ```
 - Order: `db` (healthy) → `migrate` (one-shot, applies `migrations/`; the API does not start
-  if it fails) → `api`; `seed` (one-shot, `docs/seed.sql`) runs after `migrate` on every
+  if it fails) → `api`; `seed` (one-shot, `docs/data-model/seed.sql`) runs after `migrate` on every
   `up`, and nothing waits on it. Postgres' `docker-entrypoint-initdb.d` no longer creates
   anything (since 2026-10-19, FP-33 — see section 14).
 - API: http://localhost:8080/health (`docker compose ps` shows it `healthy`).
 - Postgres: `localhost:5432` (credentials in `.env`).
 - Adminer: http://localhost:8081 (system `PostgreSQL`, server `db`).
-- Swagger UI: http://localhost:8082 (`docs/openapi.yaml`).
+- Swagger UI: http://localhost:8082 (`docs/api/openapi.yaml`).
 - Smoke test: `make smoke` (`scripts/smoke.sh`, needs only `curl`) — health, login with the
   seed admin, opens and reads a service order. After a restart, `SMOKE_EXPECT_ORDER_ID=<id>
   make smoke` also checks an order created before it survived.
@@ -290,7 +290,7 @@ To also run the integration tests against the local compose Postgres:
 ```bash
 DATABASE_URL='postgres://workshop:workshop@localhost:5432/automotive_workshop?sslmode=disable' go test ./...
 ```
-They expect a database migrated to the latest version plus `docs/seed.sql` — what Compose
+They expect a database migrated to the latest version plus `docs/data-model/seed.sql` — what Compose
 builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the seed.
 
 ## 7. Lint, static analysis, and other checks
@@ -306,7 +306,7 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
   CI by the `security` job and locally by `scripts/security-scan.sh`, both pinned to exact
   versions and executed via `go run <module>@<version>` so they never enter `go.mod` (see
   [specs/quality-and-security/](specs/quality-and-security/)). Findings and residual risks
-  are recorded in [docs/security-report.md](docs/security-report.md).
+  are recorded in [docs/security/security-report.md](docs/security/security-report.md).
 - `scripts/coverage.sh` — enforces RNF06 (≥80% statement coverage on `service-order`,
   `product`, and `service-order-tracking`; `service-order` is gated as one aggregate over
   `service-order/...`, so its sub-packages can never drop out of the gate), run in CI by
@@ -314,7 +314,7 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
   than measuring skipped tests.
 - `scripts/migrate.sh verify` — run in CI by the `migrations` job (and locally by
   `make migrate-verify`): on throwaway containers, checks the migration chain against
-  `docs/schema.sql`, re-run/no-op, full down/up, Fase 1 adoption with data preserved,
+  `docs/data-model/schema.sql`, re-run/no-op, full down/up, Fase 1 adoption with data preserved,
   refusal of a non-matching database, and failure/recovery. See section 14.
 - `scripts/iac-validate.sh` (`make iac-validate`) — `terraform fmt`/`validate` on `infra/`
   and a render of `k8s/` identical to the deploy's, checked with `kubeconform -strict` plus
@@ -337,7 +337,7 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
 
 - **Domain language**: entity, field, status, and enum names are in **English**
   (`Customer`, `Vehicle`, `ServiceOrder`, `PART`, etc.), mirroring
-  [docs/entities.md](docs/entities.md). Keep this naming consistent across Go, the
+  [docs/data-model/entities.md](docs/data-model/entities.md). Keep this naming consistent across Go, the
   database, and documentation — do not translate part of the code back to Portuguese.
   - **No exception since 2026-08-26**: `ServiceOrder.status` values used to be the one
     deliberate carve-out, kept in Portuguese by product decision. They were renamed to
@@ -345,7 +345,7 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
     `AGUARDANDO_APROVACAO` → `AWAITING_APPROVAL`, `EM_EXECUCAO` → `IN_PROGRESS`,
     `FINALIZADA` → `COMPLETED`, `ENTREGUE` → `DELIVERED`, `CANCELADA` → `CANCELED`), so
     the English convention now holds with no carve-out. This was a breaking API change and
-    a Postgres enum rename — see the migration note in `docs/schema.sql`. Historical notes
+    a Postgres enum rename — see the migration note in `docs/data-model/schema.sql`. Historical notes
     in `specs/service-order-*/` still quoting the Portuguese values are records of the
     decision as it stood when they were written, same convention as section 2's Go
     1.22→1.25 note.
@@ -361,7 +361,7 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
     Historical notes in `specs/product-management/` and `specs/service-order-stock-usage/`
     still quoting the old `/produtos` paths are records of the decision as it stood when
     they were written, same convention as section 2's Go 1.22→1.25 note.
-- **Database** (conventions already in effect in `docs/schema.sql`):
+- **Database** (conventions already in effect in `docs/data-model/schema.sql`):
   - `snake_case` for tables and columns.
   - `id UUID` (technical key, `gen_random_uuid()`) as PRIMARY KEY.
   - `code BIGINT GENERATED ALWAYS AS IDENTITY` as the human-readable sequential
@@ -446,7 +446,7 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
    injects dependencies (e.g. database connection), and registers the routes exposed by each
    feature. Business logic, request parsing, or data access must not live in `main.go`.
 5. **Schema and domain as source of truth.** The Go data model must faithfully reflect
-   [docs/entities.md](docs/entities.md) and [docs/schema.sql](docs/schema.sql).
+   [docs/data-model/entities.md](docs/data-model/entities.md) and [docs/data-model/schema.sql](docs/data-model/schema.sql).
 
 ## 10. Rules for creating new features
 
@@ -461,7 +461,7 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
   explicitly resolved, don't add a third implementation either.)
 - Every new route is registered from `cmd/api/main.go`, without business logic in it.
 - Any new field/entity must be reflected together in
-  [docs/entities.md](docs/entities.md), [docs/schema.sql](docs/schema.sql), and in the Go
+  [docs/data-model/entities.md](docs/data-model/entities.md), [docs/data-model/schema.sql](docs/data-model/schema.sql), and in the Go
   code — the three must not diverge.
 
 ## 11. Rules for tests
@@ -517,7 +517,7 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
   `ADMIN_NAME` from the environment — a Kubernetes `Secret` in the cluster, never Git —
   hashes with bcrypt in-process, inserts only if the e-mail is not taken (an existing user,
   and its password, are never modified), and logs only the outcome. Deployed environments
-  use it instead of `docs/seed.sql`, whose passwords are public (see
+  use it instead of `docs/data-model/seed.sql`, whose passwords are public (see
   [specs/database-migrations/](specs/database-migrations/) BR10/BR11).
 - When implementing database access, use parameterized queries — never concatenate user
   input into SQL (SQL injection protection).
@@ -543,8 +543,8 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
   `scripts/migrate.sh` and `docker-compose.yml` — keep the two in sync; not a `go.mod`
   dependency). The same chain runs in Compose (`migrate` service), CI, and the Kubernetes
   migration `Job` (FP-34). Postgres' `docker-entrypoint-initdb.d` no longer applies
-  `docs/schema.sql` or `docs/seed.sql`.
-- `0001_init` is the baseline: the Fase 1 schema (`docs/schema.sql` at `0e6f2ab`), with a
+  `docs/data-model/schema.sql` or `docs/data-model/seed.sql`.
+- `0001_init` is the baseline: the Fase 1 schema (`docs/data-model/schema.sql` at `0e6f2ab`), with a
   guard that refuses to run on a database that already has tables. A pre-existing database
   (e.g. a Fase 1 volume) is adopted with `scripts/migrate.sh baseline` /
   `make migrate-baseline`: it backs up, proves the schema equals exactly one migration
@@ -552,22 +552,22 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
   version without that proof — the script has no raw `force` on purpose. The same command
   recovers a database left dirty by a failed migration.
 - **Adding a schema change**: `make migrate-create name=<snake_case>` → write the `.up.sql`
-  and its exact-inverse `.down.sql` → update [docs/schema.sql](docs/schema.sql) to the
+  and its exact-inverse `.down.sql` → update [docs/data-model/schema.sql](docs/data-model/schema.sql) to the
   resulting full schema **in the same change** (it is the human-readable reference, no
   longer executed by any environment) → `make migrate-verify` (CI job `migrations` fails if
-  the chain and `docs/schema.sql` diverge). Never edit a migration that was applied
+  the chain and `docs/data-model/schema.sql` diverge). Never edit a migration that was applied
   anywhere; add a corrective one. No `BEGIN`/`COMMIT` and nothing that cannot run in a
   transaction (`CREATE INDEX CONCURRENTLY`, …): each file must stay atomic.
 - `down` (`scripts/migrate.sh down`, `make migrate-down`) is for disposable databases only
   and refuses without `MIGRATE_CONFIRM_DOWN=yes`; with data that matters, back up and add a
   corrective migration instead.
-- Any schema change must keep [docs/entities.md](docs/entities.md),
-  [docs/schema.sql](docs/schema.sql), and [docs/seed.sql](docs/seed.sql) in sync with each
+- Any schema change must keep [docs/data-model/entities.md](docs/data-model/entities.md),
+  [docs/data-model/schema.sql](docs/data-model/schema.sql), and [docs/data-model/seed.sql](docs/data-model/seed.sql) in sync with each
   other.
 - Schema conventions already in effect (see section 8): `snake_case`, `id UUID` +
   `code BIGINT IDENTITY`, `created_at`/`updated_at` on registry entities, native Postgres
   enums documented with `COMMENT ON`. Follow this pattern for any new table.
-- `docs/seed.sql` uses fixed IDs with `ON CONFLICT DO NOTHING` to be re-runnable without
+- `docs/data-model/seed.sql` uses fixed IDs with `ON CONFLICT DO NOTHING` to be re-runnable without
   duplicating data — keep this property when adding new sample data.
 
 ## 15. Rules specific to working with Go

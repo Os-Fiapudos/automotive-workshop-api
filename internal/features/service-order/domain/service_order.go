@@ -9,7 +9,7 @@ import (
 // Status is a ServiceOrder's current stage in its lifecycle. Values are in
 // English like every other domain identifier (changed on 2026-08-26, from
 // RECEBIDA/EM_DIAGNOSTICO/AGUARDANDO_APROVACAO/EM_EXECUCAO/FINALIZADA/
-// ENTREGUE/CANCELADA) — see docs/entities.md.
+// ENTREGUE/CANCELADA) — see docs/data-model/entities.md.
 type Status string
 
 // Status values. StatusReceived is the only one Service Order Opening
@@ -32,7 +32,7 @@ const (
 	StatusCanceled         Status = "CANCELED"
 )
 
-// knownStatusValues lists every value docs/entities.md's ServiceOrderStatus
+// knownStatusValues lists every value docs/data-model/entities.md's ServiceOrderStatus
 // enum documents — used to validate the GET /api/v1/service-orders "status"
 // filter (specs/service-order-query/).
 var knownStatusValues = []string{

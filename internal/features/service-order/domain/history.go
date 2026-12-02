@@ -7,7 +7,7 @@ import (
 )
 
 // ServiceOrderHistory is a single audit-trail entry of a ServiceOrder's
-// status changes (docs/entities.md), read-only from the query use cases'
+// status changes (docs/data-model/entities.md), read-only from the query use cases'
 // perspective — every row is written by service-order-opening (the
 // "creation" event) or by a status transition ("diagnosis_started",
 // "quote_composed", ...); specs/service-order-query/ only ever reads them back.

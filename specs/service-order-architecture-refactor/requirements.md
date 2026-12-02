@@ -156,7 +156,7 @@ silently stretching §1–§6.
 
 `auth`, `customer`, `vehicle`, `product`, `service-catalog` and `service-order-tracking` are
 inventoried file by file and package by package; the result, with the before/after
-dependency map, lives in `docs/architecture-dependency-map.md`. Two kinds of violation are
+dependency map, lives in `docs/architecture/architecture-dependency-map.md`. Two kinds of violation are
 distinguished:
 
 - **File level** — a business-rule file (`model.go`, `service.go`, `errors.go`) importing
@@ -219,7 +219,7 @@ added under `docs/`.
 
 The team chose on 2026-10-28 to merge this refactor into `develop`. Before that,
 `develop@6779547` was preserved as the long-lived branch `vertical-slice-arch`
-(`docs/f2-us01-decision-log.md`). By then `develop` carried FP-31
+(`docs/architecture/f2-us01-decision-log.md`). By then `develop` carried FP-31
 (`specs/monetary-value-precision/`), which replaced `float64` money with
 `internal/shared/money.Cents` across `service-order`. That reversed the order §4 assumed:
 money precision landed first, and this refactor absorbs it.

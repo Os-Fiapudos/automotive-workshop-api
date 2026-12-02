@@ -289,7 +289,7 @@ func (repository *Repository) DecideQuote(ctx context.Context, order *domain.Ser
 
 // FindQuoteByServiceOrderID loads the current quote and its items for an
 // order. Returns ErrQuoteNotFound if no quote has been composed yet (a
-// real, expected state — see docs/seed.sql order 4).
+// real, expected state — see docs/data-model/seed.sql order 4).
 func (repository *Repository) FindQuoteByServiceOrderID(ctx context.Context, serviceOrderID uuid.UUID) (*domain.Quote, error) {
 	quote := &domain.Quote{ServiceOrderID: serviceOrderID}
 	err := repository.pool.QueryRow(ctx,

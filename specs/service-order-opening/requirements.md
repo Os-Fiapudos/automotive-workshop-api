@@ -7,7 +7,7 @@ Feature folder: `internal/features/service-order/`
 
 This is the second business feature implemented in `automotive-workshop-api`, after
 `internal/features/customer/` (see `specs/customer-management/`). `ServiceOrder` exists
-today only as domain/schema documentation (`docs/entities.md`, `docs/schema.sql`) — no Go
+today only as domain/schema documentation (`docs/data-model/entities.md`, `docs/data-model/schema.sql`) — no Go
 code or persistence layer exists for it yet.
 
 This feature depends on `Customer` (already implemented, `internal/features/customer/`)
@@ -36,7 +36,7 @@ needs to validate a vehicle at order-opening time (see §7.2).
 4. The vehicle is identified by its license plate or by its id — exactly one of the two
    must be provided.
 5. The order receives a unique, human-readable `code`, assigned by the database
-   (`service_orders.code`, already `GENERATED ALWAYS AS IDENTITY` in `docs/schema.sql`) —
+   (`service_orders.code`, already `GENERATED ALWAYS AS IDENTITY` in `docs/data-model/schema.sql`) —
    nothing new needed here.
 6. The order's initial status is always `RECEIVED`. The API consumer cannot choose or
    override it: a `status` field present in the request body, if any, is ignored — it does
@@ -72,7 +72,7 @@ needs to validate a vehicle at order-opening time (see §7.2).
      any item rolls back every write.
 8. Creating the order must also record a `service_order_history` event
    (`event = 'creation'`, `previous_status = new_status = 'RECEIVED'` — see
-   `docs/seed.sql`'s existing seed data for this exact convention already in use).
+   `docs/data-model/seed.sql`'s existing seed data for this exact convention already in use).
 9. The service order row and its first history row must be created in the same database
    transaction (RNF07): if writing the history event fails, the service order creation
    must be rolled back — the API must never leave a service order without its creation

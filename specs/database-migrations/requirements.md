@@ -6,7 +6,7 @@ F2-US08, manual requirement R11).
 Touches: new `migrations/0001_init.*`, `docker-compose.yml`, `scripts/migrate.sh`,
 `Makefile`, `.github/workflows/ci.yml`, `Dockerfile`, a new `cmd/bootstrap-admin`, the
 `auth` slice, `internal/shared/config`, and documentation (`README.md`, `CLAUDE.md`,
-`specs/architecture.md`, `docs/schema.sql` comments).
+`specs/architecture.md`, `docs/data-model/schema.sql` comments).
 
 ## 0. Revision note (2026-10-19)
 
@@ -19,10 +19,10 @@ database had no user to log in with. The story's acceptance checklist closes the
 revision changes the original in these places (each is called out where it applies):
 
 1. **Baseline content.** `0001_init` is the **Fase 1 schema**, not today's
-   `docs/schema.sql`: migration `0002_service_order_requested_products` (FP-27) landed before
-   the tooling did, so `docs/schema.sql` already contains it.
+   `docs/data-model/schema.sql`: migration `0002_service_order_requested_products` (FP-27) landed before
+   the tooling did, so `docs/data-model/schema.sql` already contains it.
 2. **Single initialization path.** `docker-entrypoint-initdb.d` no longer applies
-   `docs/schema.sql` (the original BR2 kept it there).
+   `docs/data-model/schema.sql` (the original BR2 kept it there).
 3. **Fase 1 database adoption** (new), **failure/dirty-state handling** (new), **one
    migration chain for local, CI and Kubernetes** (new), **`down` only on disposable
    databases** (new).
@@ -31,7 +31,7 @@ revision changes the original in these places (each is called out where it appli
 
 ## 1. Context
 
-Until this feature, `docs/schema.sql` was applied by Postgres only on the **initial
+Until this feature, `docs/data-model/schema.sql` was applied by Postgres only on the **initial
 creation** of the Docker volume (`docker-entrypoint-initdb.d/01-schema.sql`). There was no
 way to apply a schema change to a database that already holds data other than
 `docker compose down -v`, which destroys it. Fase 2 needs one: the CI/CD requirement
@@ -63,13 +63,13 @@ managed service (`GAPS-FASE-2.md` §7 item 9). The tool is confirmed in §7.
    `NNNN_description.up.sql` / `NNNN_description.down.sql` in `migrations/`. A migration
    that has been applied anywhere is never edited afterwards; a correction is a new
    migration.
-2. **`docs/schema.sql` is the reference, not an initialization path.** It documents the
+2. **`docs/data-model/schema.sql` is the reference, not an initialization path.** It documents the
    full schema that results from applying every migration, and is updated in the same
    change that adds a migration. No environment executes it to create a database any more —
    migrations are the only initialization path. That the two never diverge is checked
    automatically (AC1), not left to discipline.
 3. **Baseline = Fase 1.** `0001_init` reproduces exactly the schema a Fase 1 database has
-   (`docs/schema.sql` as of commit `0e6f2ab`, 2026-08-26 — its last change before
+   (`docs/data-model/schema.sql` as of commit `0e6f2ab`, 2026-08-26 — its last change before
    `0002`). A Fase 1 database therefore corresponds to version 1.
 4. **The baseline never runs over an existing schema.** `0001_init` refuses to run on a
    database that already contains tables (other than the tool's own version table) and
@@ -92,7 +92,7 @@ managed service (`GAPS-FASE-2.md` §7 item 9). The tool is confirmed in §7.
 8. **Local flow is explicit.** With Docker Compose, migrations run as their own step before
    the API starts, and the API does not start if they fail. Postgres' own initialization
    (`docker-entrypoint-initdb.d`) does not create the schema. The development seed
-   (`docs/seed.sql`) runs after the migrations as its own step; a seed failure does not
+   (`docs/data-model/seed.sql`) runs after the migrations as its own step; a seed failure does not
    prevent the API from starting.
 9. **Reverting is for disposable databases.** Every migration has a `.down.sql` that
    undoes it, used for local development and verification on throwaway databases. The
@@ -109,7 +109,7 @@ managed service (`GAPS-FASE-2.md` §7 item 9). The tool is confirmed in §7.
     - Invalid input fails with a non-zero exit before anything is written: the e-mail must be
       a plain address; the password must be 12 to 72 bytes long (72 is bcrypt's limit).
     - The user's display name is optional and defaults to "Administrator".
-11. **The development seed stays local.** `docs/seed.sql` (which carries well-known
+11. **The development seed stays local.** `docs/data-model/seed.sql` (which carries well-known
     development passwords) is for local/development databases and CI test fixtures. A
     deployed environment gets its administrative user from rule 10 instead.
 
@@ -144,7 +144,7 @@ Out of scope:
 ## 5. Acceptance criteria
 
 1. **Empty database.** Applying every migration to an empty database produces a schema
-   identical to `docs/schema.sql` applied directly (compared with `pg_dump --schema-only`).
+   identical to `docs/data-model/schema.sql` applied directly (compared with `pg_dump --schema-only`).
 2. **Re-run.** Applying the migrations again reports no change, exits successfully, and
    modifies nothing.
 3. **Round trip (disposable database).** Reverting every migration leaves no application
@@ -189,10 +189,10 @@ See §4.
    twice — BR6 could not be met). It runs from the official `migrate/migrate` container
    image, so nothing is added to `go.mod` (`CLAUDE.md` §12).
 2. **Bootstrap — a Go command in the API image, decided 2026-10-19.** Chosen over a `psql`
-   script hashing with pgcrypto's `crypt()` (the `docs/seed.sql` approach) because that
+   script hashing with pgcrypto's `crypt()` (the `docs/data-model/seed.sql` approach) because that
    would send the plaintext password to the database inside the SQL text, where a failed
    statement can end up in the server log. The command hashes in-process and sends only the
    hash, through a parameterized query.
 3. **Local seed — a Compose step on every `up`, decided 2026-10-19.** Keeps today's
    behaviour (a new local environment is ready to log in after `docker compose up -d`);
-   `docs/seed.sql` was already idempotent (`ON CONFLICT DO NOTHING`).
+   `docs/data-model/seed.sql` was already idempotent (`ON CONFLICT DO NOTHING`).

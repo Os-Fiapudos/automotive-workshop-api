@@ -1,7 +1,7 @@
 # Dependency map — before/after F2-US01
 
 Evidence for story F2-US01 (Clean Architecture refactor of `service-order`,
-[specs/service-order-architecture-refactor/](../specs/service-order-architecture-refactor/)).
+[specs/service-order-architecture-refactor/](../../specs/service-order-architecture-refactor/)).
 It records the dependency graph before and after the refactor, the inventory of the other
 modules, and how to regenerate both.
 
@@ -63,7 +63,7 @@ Every arrow points inward. `domain` reaches only the standard library and
 `shared/document` and `shared/trackingtoken`, neither of which imports infrastructure. The
 20-method interface is replaced by 17 ports of 1 to 4 methods, declared in
 `usecase/ports.go` by their consumers
-([design.md §9.2](../specs/service-order-architecture-refactor/design.md)).
+([design.md §9.2](../../specs/service-order-architecture-refactor/design.md)).
 
 **Enforcement.** `internal/features/service-order/architecture_test.go` resolves this graph
 transitively with `go list -deps` on every `go test ./...`. It was checked to fail on
@@ -72,7 +72,7 @@ transitively with `go list -deps` on every `go test ./...`. It was checked to fa
 
 ## 2. Inventory of the other modules
 
-Two levels are checked ([requirements.md §7.1](../specs/service-order-architecture-refactor/requirements.md)):
+Two levels are checked ([requirements.md §7.1](../../specs/service-order-architecture-refactor/requirements.md)):
 
 - **File level.** Does a business-rule file (`model.go`, `service.go`, `errors.go`) import
   infrastructure, or is a port declared in an adapter file instead of in its consumer?
@@ -104,8 +104,8 @@ inside one package:
 
 **Scope decision (team, 2026-10-21).** Package-level layering of these six modules is
 explicitly out of scope for F2-US01 and stays as technical debt
-([requirements.md §7.2](../specs/service-order-architecture-refactor/requirements.md),
-[specs/architecture.md](../specs/architecture.md)). Bringing one of them into compliance
+([requirements.md §7.2](../../specs/service-order-architecture-refactor/requirements.md),
+[specs/architecture.md](../../specs/architecture.md)). Bringing one of them into compliance
 means repeating the `service-order` recipe: `domain/` + `usecase/` + `adapter/*`, then
 adding the module to `architecture_test.go`'s checks.
 

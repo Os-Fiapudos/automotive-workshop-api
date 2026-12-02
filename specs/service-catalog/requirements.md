@@ -5,7 +5,7 @@ Source: Jira card "Manter catálogo de serviços e valores" (RF03), refined on 2
 ## Context and goal
 
 Quotes (`Quote`) are composed of products and services. Today the `services` table exists in
-[docs/schema.sql](../../docs/schema.sql) but no API exposes it: there is no way for the
+[docs/data-model/schema.sql](../../docs/data-model/schema.sql) but no API exposes it: there is no way for the
 workshop manager to register, consult, update, or retire a service. This feature introduces
 the service catalog so quotes can later be composed from standardized, priced services.
 

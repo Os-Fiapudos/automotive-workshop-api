@@ -45,10 +45,10 @@ migrations/
 - **Guard first.** A `DO` block raises an exception when `public` already has any table
   other than `schema_migrations`. The file is one transaction (§1), so the refusal changes
   nothing; the message names the adoption command (§5). Without the guard the baseline
-  would *succeed* on a Fase 1 database — `docs/schema.sql` is written with
+  would *succeed* on a Fase 1 database — `docs/data-model/schema.sql` is written with
   `IF NOT EXISTS`/`duplicate_object` handlers throughout — and record version 1 with no
   validation at all, which BR5 forbids.
-- **Then the Fase 1 schema**, i.e. `docs/schema.sql` at commit `0e6f2ab` (its last change
+- **Then the Fase 1 schema**, i.e. `docs/data-model/schema.sql` at commit `0e6f2ab` (its last change
   before `0002`), statement for statement. Only the file header comment differs.
 
 ### 2.2 `0001_init.down.sql`
@@ -66,10 +66,10 @@ unnecessary for a clean re-apply (`CREATE EXTENSION IF NOT EXISTS`).
 - No explicit `BEGIN`/`COMMIT`, and nothing that cannot run in a transaction
   (`CREATE INDEX CONCURRENTLY`, `VACUUM`, …) — otherwise BR6's atomicity is lost.
 - Never edit a migration that was applied anywhere; add a new one (BR1).
-- Update `docs/schema.sql` in the same change (BR2); `scripts/migrate.sh verify` (§8) fails
+- Update `docs/data-model/schema.sql` in the same change (BR2); `scripts/migrate.sh verify` (§8) fails
   if they diverge.
 
-## 3. `docs/schema.sql` (BR2)
+## 3. `docs/data-model/schema.sql` (BR2)
 
 Stays the full, human-readable schema of the latest version, but is **no longer mounted in
 `docker-entrypoint-initdb.d`** and no environment executes it to build a database. It stays
@@ -90,9 +90,9 @@ db (healthy) ──▶ migrate (one-shot, must exit 0) ──▶ api
 - `migrate`: `migrate/migrate:v4.20.1`, `./migrations` mounted read-only, command
   `-path=/migrations -database postgres://…@db:5432/…?sslmode=disable up`,
   `depends_on: db: service_healthy`, no restart policy.
-- `seed`: `postgres:16-alpine` running `psql -v ON_ERROR_STOP=1 -f docs/seed.sql` against
+- `seed`: `postgres:16-alpine` running `psql -v ON_ERROR_STOP=1 -f docs/data-model/seed.sql` against
   `db`, `depends_on: migrate: service_completed_successfully`, no restart policy. It runs on
-  every `docker compose up` (`requirements.md` §7.3); `docs/seed.sql` is a single
+  every `docker compose up` (`requirements.md` §7.3); `docs/data-model/seed.sql` is a single
   transaction with `ON CONFLICT (id) DO NOTHING`, so a re-run adds back only sample rows that
   were deleted, and a conflict on another unique key fails the seed as a whole without
   touching the API.
@@ -156,7 +156,7 @@ recovery path after a failed migration (§6) and after the guard refused a Fase 
 (§4.1) — in both cases `schema_migrations` is dirty and step 1 lets it through.
 
 A database created before the 2026-08-26 status rename has Portuguese `service_order_status`
-labels, matches no version, and is refused (AC5); `docs/schema.sql` documents the
+labels, matches no version, and is refused (AC5); `docs/data-model/schema.sql` documents the
 `ALTER TYPE … RENAME VALUE` statements that bring it to version 1 in place.
 
 ## 6. Failure and dirty-state recovery (BR6, AC6)
@@ -186,7 +186,7 @@ transaction rule (§2.3) — restore from the backup or repair by hand until it 
   AdminBootstrapInput) (AdminBootstrapResult, error)`: trims and validates the e-mail
   (`net/mail.ParseAddress`, and the parsed address must equal the input — no display name),
   checks the password length (12–72 bytes), defaults the name to `Administrator`, hashes
-  with `bcrypt.DefaultCost` (10, the cost `docs/seed.sql` uses), calls `CreateIfAbsent`.
+  with `bcrypt.DefaultCost` (10, the cost `docs/data-model/seed.sql` uses), calls `CreateIfAbsent`.
   `ErrInvalidAdminEmail`/`ErrInvalidAdminPassword` never include the input. It lives in the
   `auth` slice because `auth` owns the `users` table; it is a function with its own
   one-method interface rather than a `Service` method, since it needs neither `UserFinder`
@@ -210,17 +210,17 @@ transaction rule (§2.3) — restore from the backup or repair by hand until it 
 
 ## 8. CI and `verify` (BR2, BR6, BR7, AC9)
 
-- **`coverage` job:** replaces `psql -f docs/schema.sql` with `scripts/migrate.sh up`
+- **`coverage` job:** replaces `psql -f docs/data-model/schema.sql` with `scripts/migrate.sh up`
   (`MIGRATE_NETWORK=host` reaches the job's Postgres service on `localhost:5432`), then the
   seed as before — the integration tests now run on a migrated database.
 - **New `migrations` job:** `scripts/migrate.sh verify`, which starts its own throwaway
   Postgres and checks, failing on the first mismatch:
-  1. **AC1** — `up` on an empty database ≡ `docs/schema.sql` applied to another one;
+  1. **AC1** — `up` on an empty database ≡ `docs/data-model/schema.sql` applied to another one;
   2. **AC2** — a second `up` prints `no change`, exits 0, and the schema is unchanged;
   3. **AC3** — `down all` leaves no table but `schema_migrations` and no enum type; `up`
      again ≡ reference;
   4. **AC4** — a Fase 1-style database (`0001_init.up.sql` run directly with `psql`, which
-     records no version, plus `docs/seed.sql`): `up` is refused by the guard and changes
+     records no version, plus `docs/data-model/seed.sql`): `up` is refused by the guard and changes
      nothing; `baseline` records version 1; `up` reaches the latest version; the schema
      equals the reference; every table's row count is unchanged;
   5. **AC5** — the same database with one status label renamed back to Portuguese:
@@ -245,7 +245,7 @@ What this feature provides, and what the manifests/pipeline are expected to do w
 | `DATABASE_URL` | from the API `Secret` (`automotive-workshop-api-secrets`) |
 | Migration `Job` | unique name per version/run; `backoffLimit: 0` (a retry cannot succeed — a failed migration leaves the database dirty, §6); wait for `condition=complete`; on failure, stop — no rollout |
 | Bootstrap `Job` | API image, same tag as the `Deployment`; `command: ["/bootstrap-admin"]`; env `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (and optional `ADMIN_NAME`) from a `Secret`; runs after the migration `Job` completes and before the smoke test; idempotent, so it can run on every deploy |
-| Seed | `docs/seed.sql` is **never** applied in the cluster (BR11) |
+| Seed | `docs/data-model/seed.sql` is **never** applied in the cluster (BR11) |
 | Order | migration `Job` complete → bootstrap `Job` complete → `Deployment`/`Service`/`HPA` → rollout → smoke test (login with `ADMIN_EMAIL`/`ADMIN_PASSWORD`) |
 | Existing cluster database | adopt it with `scripts/migrate.sh baseline` through a port-forward before the first migration `Job`, never by forcing a version |
 

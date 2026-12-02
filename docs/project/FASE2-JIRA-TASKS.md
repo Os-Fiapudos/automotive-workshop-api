@@ -49,8 +49,8 @@ status`. Para filtrar/agrupar o board inteiro, use uma Label ou Component chamad
 ## 2. Abertura de OS — aceitar peças (spec: `service-order-opening`)
 
 1. **Schema: tabela de peças solicitadas na abertura**
-   Criar `service_order_requested_products` em `docs/schema.sql`; documentar em
-   `docs/entities.md`.
+   Criar `service_order_requested_products` em `docs/data-model/schema.sql`; documentar em
+   `docs/data-model/entities.md`.
    Spec: `specs/service-order-opening/tasks.md` §11
 
 2. **Domínio: tipo RequestedProduct e validação de quantidade**
@@ -279,7 +279,7 @@ status`. Para filtrar/agrupar o board inteiro, use uma Label ou Component chamad
    Spec: `specs/monetary-value-precision/tasks.md` §6
 
 9. **Verificação final — precisão monetária**
-   `go build`/`go vet`/`go test`; diff do `docs/openapi.yaml` confirmando nenhuma mudança de
+   `go build`/`go vet`/`go test`; diff do `docs/api/openapi.yaml` confirmando nenhuma mudança de
    schema; reconferir AC1–AC7.
    Spec: `specs/monetary-value-precision/tasks.md` §6
 
@@ -322,7 +322,7 @@ status`. Para filtrar/agrupar o board inteiro, use uma Label ou Component chamad
    Spec: `specs/database-migrations/tasks.md` §1
 
 2. **Criar migração baseline 0001_init**
-   `up.sql` = conteúdo atual de `docs/schema.sql`; `down.sql` = drops em ordem reversa.
+   `up.sql` = conteúdo atual de `docs/data-model/schema.sql`; `down.sql` = drops em ordem reversa.
    Spec: `specs/database-migrations/tasks.md` §2
 
 3. **Criar comandos locais de migração**
@@ -498,7 +498,7 @@ status`. Para filtrar/agrupar o board inteiro, use uma Label ou Component chamad
     Spec: `specs/phase-2-deliverables/tasks.md` §1
 
 2. **Atualizar as collections (Bruno/Postman/Insomnia) com os endpoints novos**
-    Conferir contra `docs/openapi.yaml` depois que cada feature acima estiver pronta.
+    Conferir contra `docs/api/openapi.yaml` depois que cada feature acima estiver pronta.
     Spec: `specs/phase-2-deliverables/tasks.md` §2
 
 3. **Escrever a seção Fase 2 do README**

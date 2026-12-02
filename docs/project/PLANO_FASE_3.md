@@ -18,7 +18,7 @@ R14a–c contados separadamente), pontuados pela seção 2: ✅ = 1, 🟡 = 0,5,
 Resultado: 0 ✅, 15 🟡 e 19 ❌ → 7,5 / 34 ≈ **22%**. Como o 🟡 vale metade, o número é uma
 estimativa de ponto de partida, não de esforço restante. Atualize-o junto com a seção 2.
 
-Fonte única dos requisitos: [`docs/13SOAT - Fase 3 - Tech Challenge.pdf`](docs/13SOAT%20-%20Fase%203%20-%20Tech%20Challenge.pdf).
+Fonte única dos requisitos: [`docs/project/13SOAT - Fase 3 - Tech Challenge.pdf`](docs/project/13SOAT%20-%20Fase%203%20-%20Tech%20Challenge.pdf).
 Estado do repositório analisado: `main` em `edaa0ab` (2026-12-01).
 
 Legenda de situação: ✅ atende · 🟡 atende parcialmente · ❌ não atende.
@@ -96,7 +96,7 @@ da etapa do plano que as referencia** — D6, D7 (branches), D9 e D11 foram resp
 | R01 / R07 | ❌ | Nenhum gateway. O tráfego chega direto ao `Service` da API ([k8s/service.yaml](k8s/service.yaml)); localmente, à porta 8080 do Compose. |
 | R02 | ❌ | Toda rota protegida usa JWT do **login administrativo** (e-mail/senha na tabela `users`) — [internal/features/auth/](internal/features/auth/), [cmd/api/main.go](cmd/api/main.go). Não há autenticação por CPF. [middleware.RequireAuth](internal/shared/middleware/auth.go) aceita qualquer token assinado com `JWT_SECRET` e injeta o `sub` como "user id". |
 | R03a | 🟡 | A validação de CPF/CNPJ existe, mas dentro da API, em `internal/shared/document` (pacote `internal/`, não importável por outro repositório). Não há function. |
-| R03b | 🟡 | O dado existe: `customers.document` (índice único `ux_customers_document`), `customers.status` `ACTIVE`/`INACTIVE` ([model.go](internal/features/customer/model.go), [docs/schema.sql](docs/schema.sql)). A consulta não existe fora da API. |
+| R03b | 🟡 | O dado existe: `customers.document` (índice único `ux_customers_document`), `customers.status` `ACTIVE`/`INACTIVE` ([model.go](internal/features/customer/model.go), [docs/data-model/schema.sql](docs/data-model/schema.sql)). A consulta não existe fora da API. |
 | R03c | 🟡 | A emissão de JWT HS256 existe em [internal/shared/token/token.go](internal/shared/token/token.go) (`sub` = id do usuário admin, `exp` = TTL), só para administradores e só dentro da API. |
 | R04 / R20 | ❌ | Monorepo único `Os-Fiapudos/automotive-workshop-api` contendo app, `infra/` e `k8s/`. |
 | R05 | 🟡 | O [ci.yml](.github/workflows/ci.yml) tem build, testes, cobertura, migrations, segurança, imagem e publish no GHCR. O `deploy` é **efêmero** (kind dentro do runner, destruído ao fim, `environment: ci-ephemeral`, [scripts/deploy.sh](scripts/deploy.sh)) e **não chega a uma nuvem**. O [iac.yml](.github/workflows/iac.yml) só faz validação estática. |
@@ -115,13 +115,13 @@ da etapa do plano que as referencia** — D6, D7 (branches), D9 e D11 foram resp
 | R14a | 🟡 (só os dados) | `service_orders` tem as datas de abertura. Não há dashboard. |
 | R14b | 🟡 (só os dados) | `service_order_history` grava `occurred_at`, `previous_status` e `new_status` em cada transição (7 `INSERT`s em `adapter/postgres`). Existe o endpoint `GET /api/v1/service-orders/metrics/average-execution-time` ([specs/service-order-metrics/](specs/service-order-metrics/)), mas ele mede o tempo **por serviço** (`audit_services`), não **por status**. Não há dashboard. |
 | R14c | ❌ | As integrações existentes (e-mail via Resend em [adapter/notifier/resend.go](internal/features/service-order/adapter/notifier/resend.go); webhook externo de decisão do orçamento; atualização de status pelo n8n em [tools/n8n/](tools/n8n/)) não geram métrica nem dashboard. |
-| R15 | 🟡 | Há o desenho dos componentes e da infraestrutura local no [README.md](README.md) (seção Fase 2) e [docs/architecture-dependency-map.md](docs/architecture-dependency-map.md). Não há visão de nuvem, gateway, function, banco gerenciado nem monitoramento. |
+| R15 | 🟡 | Há o desenho dos componentes e da infraestrutura local no [README.md](README.md) (seção Fase 2) e [docs/architecture/architecture-dependency-map.md](docs/architecture/architecture-dependency-map.md). Não há visão de nuvem, gateway, function, banco gerenciado nem monitoramento. |
 | R16 | ❌ | Não há diagrama de sequência de autenticação + abertura de OS. |
 | R17 | ❌ | Não há RFCs. |
-| R18 | 🟡 | Existe um log de decisões pontual ([docs/f2-us01-decision-log.md](docs/f2-us01-decision-log.md)) e decisões espalhadas em `specs/*/design.md` e [specs/architecture.md](specs/architecture.md). Não há ADRs formais (ex.: HPA, padrão de comunicação). |
-| R19 | 🟡 | O modelo está documentado ([docs/entities.md](docs/entities.md), [docs/schema.sql](docs/schema.sql), [migrations/](migrations/)), com índices de FK e de consultas frequentes. Faltam a justificativa formal da escolha do banco, a justificativa dos ajustes no modelo e os diagramas ER. |
+| R18 | 🟡 | Existe um log de decisões pontual ([docs/architecture/f2-us01-decision-log.md](docs/architecture/f2-us01-decision-log.md)) e decisões espalhadas em `specs/*/design.md` e [specs/architecture.md](specs/architecture.md). Não há ADRs formais (ex.: HPA, padrão de comunicação). |
+| R19 | 🟡 | O modelo está documentado ([docs/data-model/entities.md](docs/data-model/entities.md), [docs/data-model/schema.sql](docs/data-model/schema.sql), [migrations/](migrations/)), com índices de FK e de consultas frequentes. Faltam a justificativa formal da escolha do banco, a justificativa dos ajustes no modelo e os diagramas ER. |
 | R21 | 🟡 | O repositório atual tem [Dockerfile](Dockerfile) e pipeline funcional. Os outros 3 não existem, e não há link de deploy ativo (o ambiente é efêmero). |
-| R22 | 🟡 | O [README.md](README.md) atual tem propósito, tecnologias e passos locais. Faltam o deploy em nuvem, o diagrama específico do repositório já dividido e o link do Swagger/Postman ([docs/openapi.yaml](docs/openapi.yaml) e [docs/postman-collection.json](docs/postman-collection.json) existem, mas o Swagger UI só roda localmente). |
+| R22 | 🟡 | O [README.md](README.md) atual tem propósito, tecnologias e passos locais. Faltam o deploy em nuvem, o diagrama específico do repositório já dividido e o link do Swagger/Postman ([docs/api/openapi.yaml](docs/api/openapi.yaml) e [docs/api/postman-collection.json](docs/api/postman-collection.json) existem, mas o Swagger UI só roda localmente). |
 | R23 | ❌ | Não gravado (o vídeo da Fase 2 não cobre os itens da Fase 3). |
 | R24 | ❌ | Não entregue. A pendência do `soat-architecture` já estava aberta na Fase 2 ([README.md](README.md), "Pendências"). |
 
@@ -160,7 +160,7 @@ Nomes de repositório abaixo são provisórios (**D13**). "Repo App" = este repo
 ### 3.3 Repo Infra Banco Gerenciado (novo) — R04, R05, R09, R11
 | Ação | Item |
 |---|---|
-| Criar | Terraform da instância PostgreSQL 16 gerenciada (mesma versão do [docs/schema.sql](docs/schema.sql)), subnet group, security group (acesso só do cluster e da function), backup, `sslmode` exigido (CLAUDE.md §13) e segredo da senha. |
+| Criar | Terraform da instância PostgreSQL 16 gerenciada (mesma versão do [docs/data-model/schema.sql](docs/data-model/schema.sql)), subnet group, security group (acesso só do cluster e da function), backup, `sslmode` exigido (CLAUDE.md §13) e segredo da senha. |
 | Criar | Outputs (endpoint, nome do secret) para o Repo App e o Repo Lambda. |
 | Fora deste repo | As migrations (`migrations/` + `golang-migrate`) continuam no Repo App, como Job no deploy da app (D6, respondida). |
 | Criar | Workflow: `plan` em PR; `apply` em homologação e produção por branch. |
@@ -175,7 +175,7 @@ Nomes de repositório abaixo são provisórios (**D13**). "Repo App" = este repo
 - [internal/shared/middleware/auth.go](internal/shared/middleware/auth.go) e [internal/shared/token/token.go](internal/shared/token/token.go): aceitar o JWT emitido pela function. A forma depende de **D2**/**D4** (o mesmo segredo HS256 vindo do secret store, ou a validação delegada ao gateway).
 - [cmd/api/main.go](cmd/api/main.go) e os `RegisterRoutes` das features: aplicar a proteção por CPF às rotas definidas como "sensíveis" (**D2**). Atenção: `GET /api/v1/auth/me` hoje consulta a tabela `users` com o `sub` do token, então um token de cliente nessa rota precisa de definição.
 - **Risco (D4):** hoje `token.Verify` aceita qualquer token HS256 válido com `sub`, e não há perfis de acesso. Um token de cliente assinado com o mesmo `JWT_SECRET` passaria em todas as rotas protegidas, inclusive as administrativas. A mudança precisa tornar o token de cliente distinguível e restringi-lo às rotas definidas em D2.
-- [docs/openapi.yaml](docs/openapi.yaml): esquema de segurança do token de cliente e as rotas afetadas.
+- [docs/api/openapi.yaml](docs/api/openapi.yaml): esquema de segurança do token de cliente e as rotas afetadas.
 
 **Criar / alterar — observabilidade (R12, R13, R14)**
 - Logs JSON: substituir os `log.Printf` (arquivos listados em R13e na seção 2) por `log/slog` com `JSONHandler` (stdlib, sem dependência nova).
@@ -195,11 +195,11 @@ Nomes de repositório abaixo são provisórios (**D13**). "Repo App" = este repo
 - Diagrama de componentes (R15) e de sequência (R16): local definido em **D13**.
 - RFCs (R17): pelo menos nuvem, banco e estratégia de autenticação (exemplos do PDF).
 - ADRs (R18): pelo menos padrão de comunicação e uso de HPA (exemplos do PDF) e as decisões permanentes tomadas em D2/D4/D6.
-- R19: justificativa da escolha do banco, ajustes no modelo relacional (**D12**), diagramas ER e explicação dos relacionamentos, partindo de [docs/entities.md](docs/entities.md) e [docs/schema.sql](docs/schema.sql).
+- R19: justificativa da escolha do banco, ajustes no modelo relacional (**D12**), diagramas ER e explicação dos relacionamentos, partindo de [docs/data-model/entities.md](docs/data-model/entities.md) e [docs/data-model/schema.sql](docs/data-model/schema.sql).
 
 **Processo obrigatório do repositório (CLAUDE.md §17)**
 - Specs SDD antes da implementação (`requirements.md` → `design.md` → `tasks.md`) para cada item de código: ex. `specs/cpf-authentication/`, `specs/observability/`, `specs/cloud-deployment/` (nomes a confirmar).
-- Atualizar `CLAUDE.md` (§2 stack/infra/CI, §3 estrutura, §8/§13 autenticação), [specs/architecture.md](specs/architecture.md) e [docs/security-report.md](docs/security-report.md), se a superfície de segurança mudar.
+- Atualizar `CLAUDE.md` (§2 stack/infra/CI, §3 estrutura, §8/§13 autenticação), [specs/architecture.md](specs/architecture.md) e [docs/security/security-report.md](docs/security/security-report.md), se a superfície de segurança mudar.
 
 ### 3.5 Monitoramento na ferramenta (Datadog/New Relic) — R12, R13, R14
 | Ação | Item |
@@ -235,7 +235,7 @@ Cada etapa só começa com as dúvidas indicadas resolvidas.
 | 8 | **Repo App, autenticação por CPF**: middleware e token aceitando o JWT da function, rotas sensíveis protegidas, OpenAPI e testes. | 6, 7 | D2, D4 | R02 |
 | 9 | **Repo App, observabilidade no código**: slog JSON, middleware de correlação e latência, APM/traces, eventos de transição de OS, falhas de integração e de processamento de OS, com testes. | 2 | D8, D10 | R13a, R13d, R13e, R14 (dados) |
 | 10 | **Ferramenta de monitoramento**: agente no cluster (Repo Infra K8s), uptime, alertas e dashboards. | 3, 5, 9 | D8, D18, D21 | R12, R13, R14 |
-| 11 | **Banco — R19**: se D12 definir ajustes no modelo, criar a migration (`make migrate-create`) com `docs/schema.sql`, `entities.md` e `seed.sql` atualizados juntos (CLAUDE.md §14); em seguida, a justificativa e os diagramas ER. | 4 | D12 | R19 |
+| 11 | **Banco — R19**: se D12 definir ajustes no modelo, criar a migration (`make migrate-create`) com `docs/data-model/schema.sql`, `entities.md` e `seed.sql` atualizados juntos (CLAUDE.md §14); em seguida, a justificativa e os diagramas ER. | 4 | D12 | R19 |
 | 12 | **Documentação**: diagrama de componentes, diagrama de sequência, RFCs, ADRs finais, os 4 READMEs com diagramas, Swagger/Postman e links de deploy; atualizar `CLAUDE.md` e `specs/architecture.md`. | 3–11 | D13, D17 | R15–R18, R20–R22 |
 | 13 | **Verificação**: rodar o checklist da seção 5 em homologação e produção. | 12 | — | todos |
 | 14 | **Vídeo e PDF**: gravar o vídeo (≤ 15 min) e montar o PDF de entrega. | 13 | — | R23, R24 |
@@ -346,7 +346,7 @@ Cada uma bloqueia as etapas indicadas na seção 4. Onde o código traz um dado 
 | **D14** | O que fazer com o kind/`infra/`, o deploy efêmero e o `scripts/deploy.sh` da Fase 2? Remover, ou manter para demonstração local? | Evita apagar algo que ainda é usado. | **O n8n fica:** é parte de uma funcionalidade implementada (`specs/service-order-status-update/`) e de uma das integrações de R14c, não da infraestrutura local. |
 | **D15** | "Cluster Kubernetes com escalabilidade": o HPA atual basta, ou espera-se também escalonamento de nós (cluster autoscaler/node group elástico)? | Escopo do Repo Infra K8s. | O HPA existe ([k8s/hpa.yaml](k8s/hpa.yaml)). O cluster atual tem 1 nó. |
 | **D16** | A seção "Desafio" cita serverless para "notificações", mas os requisitos obrigatórios só pedem a function de autenticação. A notificação por e-mail (Resend, dentro da API) deve virar serverless? | Fora do plano até a decisão — não consta em "Requisitos obrigatórios". | — |
-| **D17** | O "link para o Swagger/Postman" pode ser o arquivo no repositório, ou precisa de um Swagger UI hospedado? E os repositórios sem API (Infra K8s, Infra DB)? | R22 aplicado a cada repositório. | Já existem [docs/openapi.yaml](docs/openapi.yaml), [docs/postman-collection.json](docs/postman-collection.json) e um Swagger UI, que só roda no Compose local. |
+| **D17** | O "link para o Swagger/Postman" pode ser o arquivo no repositório, ou precisa de um Swagger UI hospedado? E os repositórios sem API (Infra K8s, Infra DB)? | R22 aplicado a cada repositório. | Já existem [docs/api/openapi.yaml](docs/api/openapi.yaml), [docs/api/postman-collection.json](docs/api/postman-collection.json) e um Swagger UI, que só roda no Compose local. |
 | **D18** | Dashboards e monitores definidos como código (provider Terraform da ferramenta) ou configurados na UI? | Reprodutibilidade × esforço; afeta o Repo Infra K8s. | — |
 | **D19** | Linguagem da function e como manter a validação de CPF sincronizada com `internal/shared/document`. | Duplicação de código entre repositórios. | O projeto é todo em Go, e `internal/shared/document` usa só `fmt` e `strings`: copiar o algoritmo e os testes para a function é trivial. Isso favorece Go. |
 | **D20** | O que a function responde para CPF inválido, cliente inexistente e cliente `INACTIVE` (códigos HTTP e corpo)? Qual o TTL do token de cliente? | Contrato da function e cenário do vídeo. | Precedente: o login responde 401 "invalid credentials" tanto para usuário inexistente quanto para senha errada, para não revelar quem existe ([service.go](internal/features/auth/service.go)). O TTL atual é `JWT_TTL: "1h"` ([k8s/configmap.yaml](k8s/configmap.yaml)). |

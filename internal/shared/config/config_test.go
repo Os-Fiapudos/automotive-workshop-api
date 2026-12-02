@@ -71,7 +71,7 @@ func TestLoadRequiresJWTSecret(t *testing.T) {
 }
 
 // TestLoadRejectsShortJWTSecret guards against VULN-05
-// (docs/owasp-vulnerability-and-coverage-report.md): a short/trivial secret
+// (docs/security/owasp-vulnerability-and-coverage-report.md): a short/trivial secret
 // undermines HS256 signing regardless of everything else being configured
 // correctly, so Load must fail fast on it exactly like it already does for a
 // missing DATABASE_URL/JWT_SECRET.

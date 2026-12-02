@@ -11,11 +11,11 @@ implements. Check items off as they land; do not start a task before the ones it
 
 ## Domain & schema sync (design.md §2, §3.1)
 
-- [x] 1. Update `docs/entities.md` — add `status` field to `Vehicle`, add a `VehicleStatus`
+- [x] 1. Update `docs/data-model/entities.md` — add `status` field to `Vehicle`, add a `VehicleStatus`
       enum table (mirrors `CustomerStatus`).
-- [x] 2. Update `docs/schema.sql` — add the `vehicle_status` enum and the new `vehicles.status`
+- [x] 2. Update `docs/data-model/schema.sql` — add the `vehicle_status` enum and the new `vehicles.status`
       column (see design.md §3.1 for the exact DDL).
-- [x] 3. Update `docs/seed.sql` — `vehicles` insert now supplies `status` explicitly.
+- [x] 3. Update `docs/data-model/seed.sql` — `vehicles` insert now supplies `status` explicitly.
 
 ## Vehicle feature (design.md §1.1–§1.3, §2, §4, §5)
 
@@ -53,7 +53,7 @@ implements. Check items off as they land; do not start a task before the ones it
 
 ## Documentation
 
-- [x] 15. `docs/openapi.yaml` — document all seven endpoints, schemas, pagination, error
+- [x] 15. `docs/api/openapi.yaml` — document all seven endpoints, schemas, pagination, error
       envelope, `bearerAuth` security scheme, examples (design.md §4).
 - [x] 16. Update `README.md` — new Vehicle Management endpoints under the existing API
       section, updated project-structure diagram.

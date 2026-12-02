@@ -6,7 +6,7 @@ import (
 	"automotive-workshop-api/internal/shared/money"
 )
 
-// Service is a service offered by the workshop (docs/entities.md "Service").
+// Service is a service offered by the workshop (docs/data-model/entities.md "Service").
 type Service struct {
 	ID            string
 	Code          int64

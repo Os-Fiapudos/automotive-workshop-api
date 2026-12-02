@@ -86,7 +86,7 @@ func testServiceOrderServer(t *testing.T) (*pgxpool.Pool, string, string) {
 // createServiceOrder) so their signatures — and their dozens of call sites
 // across this package — don't need to change now that customer creation and
 // service-order creation both require auth
-// (docs/owasp-vulnerability-and-coverage-report.md VULN-01/VULN-02).
+// (docs/security/owasp-vulnerability-and-coverage-report.md VULN-01/VULN-02).
 func loginAsAdmin(t *testing.T, server string) string {
 	t.Helper()
 
@@ -122,7 +122,7 @@ func insertActiveCustomer(t *testing.T, server string, pool *pgxpool.Pool) custo
 
 // insertVehicle inserts a vehicle directly via SQL — there is no vehicle
 // management endpoint yet (specs/service-order-opening/requirements.md
-// §7.2), so tests set up this fixture the same way docs/seed.sql does.
+// §7.2), so tests set up this fixture the same way docs/data-model/seed.sql does.
 func insertVehicle(t *testing.T, pool *pgxpool.Pool, customerID, plate string, active bool) string {
 	t.Helper()
 
@@ -249,7 +249,7 @@ func TestServiceOrderCreateSuccess(t *testing.T) {
 }
 
 // TestServiceOrderCreateRequiresAuth guards against VULN-02
-// (docs/owasp-vulnerability-and-coverage-report.md): POST
+// (docs/security/owasp-vulnerability-and-coverage-report.md): POST
 // /api/v1/service-orders used to accept a customer document/plate as an
 // identifier with no credential at all, letting an unauthenticated caller
 // confirm a CPF/CNPJ belonged to a registered customer and open orders in

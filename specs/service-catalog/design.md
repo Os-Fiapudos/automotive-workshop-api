@@ -19,7 +19,7 @@ everything the auth feature already introduced — no new cross-cutting package 
 **Package naming [decision]**: the directory is `servicecatalog` (spec folder
 `service-catalog`), not `service`, because `internal/features/service/` would read as "the
 service layer" and collide with the layer vocabulary used in every slice. Inside the package
-the domain entity keeps the name from [docs/entities.md](../../docs/entities.md) —
+the domain entity keeps the name from [docs/data-model/entities.md](../../docs/data-model/entities.md) —
 `Service` — so the business layer type is named `Catalog` (`NewCatalog`) instead of the
 `Service`/`NewService` used by the auth slice: two types cannot share a name in one package,
 and the entity name is the one fixed by the domain documentation.
@@ -39,7 +39,7 @@ Success responses keep using `httpx.JSON`, which is a plain JSON writer, not an 
 
 ## 2. Data model (FR1, FR2, FR5; BR1–BR4, BR7)
 
-The `services` table already exists in [docs/schema.sql](../../docs/schema.sql) with
+The `services` table already exists in [docs/data-model/schema.sql](../../docs/data-model/schema.sql) with
 `id`, `code`, `name`, `description`, `price`, `estimated_time`, `created_at`, `updated_at`
 and the `CHECK` constraints matching BR3/BR4. Two changes are required:
 
@@ -60,7 +60,7 @@ active BOOLEAN NOT NULL DEFAULT TRUE,             -- D2 (FR2, FR5, BR6, BR7)
   response still describes the conflict accurately.
 - `active` carries FR2/FR5 and is the flag the future Quote feature will read for BR6.
   Existing rows default to active, so the seed and any pre-existing data stay valid.
-- `docs/entities.md` gains the `active` field in the `Service` table; `docs/seed.sql` gains
+- `docs/data-model/entities.md` gains the `active` field in the `Service` table; `docs/data-model/seed.sql` gains
   one deliberately inactive service so the active/inactive distinction (AC5) has sample
   data.
 - New index, in the "frequent workshop queries" section, for the catalog listing filter

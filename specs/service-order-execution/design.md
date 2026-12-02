@@ -49,7 +49,7 @@ matching `requirements.md` §5's naming decision.
 
 ### 1.3 `ServiceExecution` persistence: restructuring `audit_services`
 
-`docs/schema.sql`'s `audit_services` table today is an append-only event log (`event`:
+`docs/data-model/schema.sql`'s `audit_services` table today is an append-only event log (`event`:
 `start`|`end`, one row per event, no link between a service's start row and its end row).
 That shape cannot support this feature's contract: `POST .../executions` must return a
 stable `executionId` the client then calls `POST .../executions/{executionId}/finish`
@@ -72,14 +72,14 @@ CREATE TABLE IF NOT EXISTS audit_services (
 );
 ```
 
-`docs/entities.md`'s `AuditServices` section is updated to match (§4 below), and the Go
+`docs/data-model/entities.md`'s `AuditServices` section is updated to match (§4 below), and the Go
 type is named `ServiceExecution` (English; the ticket's `ExecucaoServico`), per
 `requirements.md` §6.
 
 ### 1.4 `service_order_history` — one new event value
 
 `COMPLETED` reuses the existing `completion` event value (already documented as "OS
-completion" in `docs/schema.sql`'s `history_event` comment, unused by any feature so far).
+completion" in `docs/data-model/schema.sql`'s `history_event` comment, unused by any feature so far).
 `DELIVERED` has no existing value, so `history_event` gains one more: `'delivery'`.
 Starting/finishing an execution does **not** write a `service_order_history` row —
 `requirements.md` BR8 explains why (the order's status does not change).
@@ -260,10 +260,10 @@ finishing the same execution twice concurrently, mapped to
 
 ## 4. Docs kept in sync (CLAUDE.md §10/§14)
 
-- `docs/entities.md`: `AuditServices` section rewritten to the started-at/ended-at shape
+- `docs/data-model/entities.md`: `AuditServices` section rewritten to the started-at/ended-at shape
   (§1.3 above); a short note added since its field list changes from the current
   event/occurred_at shape.
-- `docs/schema.sql`: `audit_services` table redefined, `audit_event` enum removed,
+- `docs/data-model/schema.sql`: `audit_services` table redefined, `audit_event` enum removed,
   `'delivery'` added to `history_event`.
 - `specs/architecture.md`: new addendum block appended (matching the existing
   `service-order-tracking`/`service-order-query` addendum style), documenting the four new

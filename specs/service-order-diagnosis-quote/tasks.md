@@ -5,13 +5,13 @@ tasks depend on earlier ones.
 
 ## 1. Schema and docs (`design.md` §2)
 
-- [ ] `docs/schema.sql`: add `applied_description`/`applied_total_price` to
+- [ ] `docs/data-model/schema.sql`: add `applied_description`/`applied_total_price` to
       `quote_products`; add `applied_description`/`quantity`/`applied_total_price` to
       `quote_services`; add `diagnosis_started`/`quote_composed` to the `history_event`
       enum literal. Update `COMMENT ON COLUMN` for every changed/added column.
-- [ ] `docs/entities.md`: `Quote` item shape (description/total per item),
+- [ ] `docs/data-model/entities.md`: `Quote` item shape (description/total per item),
       `ServiceOrderHistory.event` enum values.
-- [ ] `docs/seed.sql`: fill in the new columns for existing `quote_products`/
+- [ ] `docs/data-model/seed.sql`: fill in the new columns for existing `quote_products`/
       `quote_services` rows (orders 1, 2, 3, 5).
 
 ## 2. Spec traceability check
@@ -77,7 +77,7 @@ tasks depend on earlier ones.
 - [ ] `go build ./...`, `go vet ./...`, `go test ./...` pass locally.
 - [ ] `docker compose down -v && docker compose up -d`, reseed, manual `curl` against the
       three new endpoints for a success case and each rejection case using
-      `docs/seed.sql` fixtures (order 4, `IN_DIAGNOSIS`, has no quote yet — good manual
+      `docs/data-model/seed.sql` fixtures (order 4, `IN_DIAGNOSIS`, has no quote yet — good manual
       target for `PUT .../quote`; order 5, `RECEIVED`, good target for
       `POST .../diagnosis` and for the "diagnosis not started" rejection on
       `PUT .../quote`).

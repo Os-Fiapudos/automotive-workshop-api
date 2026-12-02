@@ -43,7 +43,7 @@ convention rather than being left as an informal checklist.
 4. The submission PDF contains: the GitHub repository link, **shared with the GitHub user
    `soat-architecture`** (a repository-collaborator grant — distinct from, and not satisfied
    by, the pre-existing `soat-architecture@workshop.local` seeded *application* user in
-   `docs/seed.sql`, `CLAUDE.md` §5 — that is a login for the running API, not GitHub
+   `docs/data-model/seed.sql`, `CLAUDE.md` §5 — that is a login for the running API, not GitHub
    repository access, and the two must not be conflated), the architecture diagram with the
    chosen resources, and the video link (≤15 min) — the PDF's exact "Entrega no portal do
    aluno" wording (p.6).

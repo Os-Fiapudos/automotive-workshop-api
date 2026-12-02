@@ -15,7 +15,7 @@ import (
 const postgresUniqueViolation = "23505"
 
 // licensePlateUniqueConstraint is the name of the unique index declared in
-// docs/schema.sql that this repository's writes can violate.
+// docs/data-model/schema.sql that this repository's writes can violate.
 const licensePlateUniqueConstraint = "ux_vehicles_license_plate"
 
 const vehicleColumns = `id, code, license_plate, brand, model, year, color, customer_id, status, created_at, updated_at`

@@ -297,7 +297,7 @@ Essa organização mantém um único processo e um único banco no MVP, reduz o 
 | Autenticação       | JWT HS256 e middleware próprio                                                 |
 | Senhas               | bcrypt                                                                          |
 | Identificadores      | UUID técnico e código sequencial legível                                     |
-| Contrato de API      | OpenAPI 3.0 em `docs/openapi.yaml`                                             |
+| Contrato de API      | OpenAPI 3.0 em `docs/api/openapi.yaml`                                             |
 | Infraestrutura local | Dockerfile e Docker Compose                                                     |
 | Testes               | `testing` e `testify`, com testes unitários e integração HTTP/PostgreSQL |
 | Segurança           | `gosec` e `govulncheck`                                                     |
@@ -358,7 +358,7 @@ O PostgreSQL mantém entidades, relacionamentos, históricos, tokens com hash e 
 - índices para relacionamentos e consultas recorrentes;
 - triggers de atualização de `updated_at` nas entidades cadastrais.
 
-Não há ferramenta de migração incremental configurada. `docs/schema.sql` e `docs/seed.sql` são montados em `docker-entrypoint-initdb.d` e executados automaticamente somente na criação inicial do volume PostgreSQL. Em desenvolvimento, uma alteração de schema exige recriar o volume para reaplicar os scripts; essa operação descarta os dados locais.
+Não há ferramenta de migração incremental configurada. `docs/data-model/schema.sql` e `docs/data-model/seed.sql` são montados em `docker-entrypoint-initdb.d` e executados automaticamente somente na criação inicial do volume PostgreSQL. Em desenvolvimento, uma alteração de schema exige recriar o volume para reaplicar os scripts; essa operação descarta os dados locais.
 
 # 8. Segurança e acesso
 
@@ -489,7 +489,7 @@ Todas as rotas administrativas, incluindo clientes e abertura de OS, são proteg
 | RNF06 | Cobertura mínima de 80% nos domínios críticos.             | Gate em CI para `service-order`, `product` e `service-order-tracking`  |
 | RNF07 | Integridade transacional em alterações de estoque e status. | Transações PostgreSQL nas operações coordenadas                         |
 | RNF08 | Não registrar tokens, senhas ou documentos completos.        | Regras e testes de dados sensíveis; token de tracking persistido como hash |
-| RNF09 | SAST e análise de dependências com relatório.              | `gosec`, `govulncheck` e `docs/security-report.md`                    |
+| RNF09 | SAST e análise de dependências com relatório.              | `gosec`, `govulncheck` e `docs/security/security-report.md`                    |
 | RNF10 | OpenAPI atualizado junto ao código.                          | Implementado; 47 operações para as 47 rotas registradas                    |
 
 # 12. Estratégia de testes e qualidade
@@ -584,14 +584,14 @@ docker compose up -d
 
 Para popular os dados de desenvolvimento:
 
-Em um volume novo, `docs/schema.sql` e `docs/seed.sql` são executados automaticamente pelo PostgreSQL. Para reaplicar o seed idempotente em um volume já existente:
+Em um volume novo, `docs/data-model/schema.sql` e `docs/data-model/seed.sql` são executados automaticamente pelo PostgreSQL. Para reaplicar o seed idempotente em um volume já existente:
 
 ```bash
-docker compose cp docs/seed.sql db:/tmp/seed.sql
+docker compose cp docs/data-model/seed.sql db:/tmp/seed.sql
 docker compose exec db psql -U workshop -d automotive_workshop -f /tmp/seed.sql
 ```
 
-Para reaplicar alterações de `docs/schema.sql` no ambiente local, é necessário recriar o volume:
+Para reaplicar alterações de `docs/data-model/schema.sql` no ambiente local, é necessário recriar o volume:
 
 ```bash
 docker compose down -v

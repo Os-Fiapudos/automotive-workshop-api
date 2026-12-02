@@ -93,7 +93,7 @@ behavior. These were resolved with the requester before writing `design.md`:
 
 `ServiceOrder.status` gains a seventh value, `CANCELED`, reached only from
 `AWAITING_APPROVAL` when the quote is rejected. The six statuses required by the original
-domain (`docs/entities.md`) are unchanged; `CANCELED` is an additional branch, not a
+domain (`docs/data-model/entities.md`) are unchanged; `CANCELED` is an additional branch, not a
 replacement for any of them. No other transition produces or consumes `CANCELED` in this
 feature's scope (e.g. there is no "reopen a cancelled order" action here).
 

@@ -24,7 +24,7 @@ specs/
 
 - `<feature>` should use a short kebab-case name that identifies the business feature (e.g.
   `customer-registration`, `service-order-opening`, `quote-approval`), aligned with the
-  domain language already used in [docs/entities.md](../docs/entities.md).
+  domain language already used in [docs/data-model/entities.md](../docs/data-model/entities.md).
 - Each `<feature>/` generally corresponds to a vertical slice in
   `internal/features/<feature>/` in the code (see [specs/architecture.md](architecture.md)
   and [CLAUDE.md](../CLAUDE.md)) — but the specification is written and approved **before**

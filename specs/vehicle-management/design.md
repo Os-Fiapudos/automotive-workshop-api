@@ -38,7 +38,7 @@ and routes are plural — consistent with the existing precedent, not a new conv
 Unlike CPF/CNPJ (`internal/shared/document`), which `customer-management/design.md` §1.5
 justified as a "generic Brazilian tax-document algorithm" — reusable by any future feature
 that needs to identify a person or company — a license plate identifies only a `Vehicle`.
-No other entity in `docs/entities.md` has a plate-like field, and there is exactly one
+No other entity in `docs/data-model/entities.md` has a plate-like field, and there is exactly one
 consumer today. Per `CLAUDE.md` §9.3 ("`internal/shared/` is only for what is truly generic")
 and the precedent already set by `customer-management/design.md` §1.5's pagination-parsing
 call ("extract to `shared` the moment a second feature needs the same parsing"), plate
@@ -186,9 +186,9 @@ feature itself sets a precedent for (§7.1).
 
 ### 2.1 Vehicle (updated)
 
-`docs/entities.md`'s `Vehicle` entity does not yet have a `status` field, which this
+`docs/data-model/entities.md`'s `Vehicle` entity does not yet have a `status` field, which this
 feature's requirements need (`requirements.md` BR6-BR8). Per `CLAUDE.md` §10, this is added
-to `docs/entities.md`, `docs/schema.sql`, and the Go code together — the same treatment
+to `docs/data-model/entities.md`, `docs/data-model/schema.sql`, and the Go code together — the same treatment
 `customer-management` gave `Customer.status`/`documentType`:
 
 | Field | Type | Description |
@@ -220,7 +220,7 @@ to `docs/entities.md`, `docs/schema.sql`, and the Go code together — the same 
 
 ## 3. Persistence design
 
-### 3.1 Schema changes (`docs/schema.sql`)
+### 3.1 Schema changes (`docs/data-model/schema.sql`)
 
 ```sql
 DO $$ BEGIN
@@ -232,9 +232,9 @@ plus one new column on the existing `vehicles` table: `status vehicle_status NOT
 DEFAULT 'ACTIVE'`. Applied the same way `customer_status`/`customer_document_type` were —
 directly in the `CREATE TABLE vehicles` statement (schema is only ever applied against a
 fresh Docker volume, `customer-management/design.md` §1.4) — not as a separate `ALTER TABLE`.
-`docs/seed.sql`'s existing `vehicles` insert is updated to supply `status` explicitly.
+`docs/data-model/seed.sql`'s existing `vehicles` insert is updated to supply `status` explicitly.
 
-The existing `ux_vehicles_license_plate` unique index (`docs/schema.sql`, already present)
+The existing `ux_vehicles_license_plate` unique index (`docs/data-model/schema.sql`, already present)
 already satisfies `requirements.md` BR4 at the database level; no new index is required for
 plate uniqueness. The existing `vehicles.customer_id REFERENCES customers(id) ON DELETE
 RESTRICT` foreign key already guarantees referential integrity for `customerId`; it does
