@@ -246,7 +246,7 @@ COMMENT ON COLUMN service_orders.code IS 'Human-readable/sequential identifier o
 COMMENT ON COLUMN service_orders.customer_id IS 'Reference to the requesting Customer.';
 COMMENT ON COLUMN service_orders.vehicle_id IS 'Reference to the Vehicle being serviced.';
 COMMENT ON COLUMN service_orders.opened_at IS 'Date/time the service order was opened.';
-COMMENT ON COLUMN service_orders.status IS 'RECEIVED -> IN_DIAGNOSIS -> AWAITING_APPROVAL -> IN_PROGRESS -> COMPLETED -> DELIVERED; AWAITING_APPROVAL branches to CANCELED when the customer rejects the quote (see docs/data-model/entities.md).';
+COMMENT ON COLUMN service_orders.status IS 'RECEIVED -> IN_DIAGNOSIS -> AWAITING_APPROVAL -> IN_PROGRESS -> COMPLETED -> DELIVERED; AWAITING_APPROVAL branches to CANCELED when the customer rejects the quote (see docs/entities.md).';
 COMMENT ON COLUMN service_orders.notes IS 'Free-form notes about the service (e.g. customer report, vehicle condition).';
 COMMENT ON COLUMN service_orders.created_at IS 'Record creation date/time, generated automatically.';
 COMMENT ON COLUMN service_orders.updated_at IS 'Record last update date/time, generated automatically.';
