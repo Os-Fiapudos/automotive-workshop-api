@@ -38,8 +38,8 @@ func Hash(raw string) string
 
 ## 3. Data model
 
-New table, owned schema-wise by this feature, added to `docs/schema.sql` /
-`docs/entities.md` per CLAUDE.md §10/§14:
+New table, owned schema-wise by this feature, added to `docs/data-model/schema.sql` /
+`docs/data-model/entities.md` per CLAUDE.md §10/§14:
 
 ```sql
 CREATE TABLE IF NOT EXISTS service_order_tracking_tokens (
@@ -64,7 +64,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_service_order_tracking_tokens_token_hash
   AUTO-1 — the column exists, no endpoint sets it yet in this slice).
 - No `updated_at`: this row is set once at creation and, when a future revoke action
   exists, changes exactly one column with its own meaningful timestamp — same reasoning
-  `docs/schema.sql`'s comment gives for omitting `updated_at` on event-trail tables
+  `docs/data-model/schema.sql`'s comment gives for omitting `updated_at` on event-trail tables
   (CLAUDE.md §8).
 - Not added to the `set_updated_at` trigger loop, for the same reason.
 

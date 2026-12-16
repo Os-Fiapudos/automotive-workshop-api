@@ -160,7 +160,7 @@ cmd_create() {
     fi
     docker run --rm --user "$(id -u):$(id -g)" -v "$(abs_dir "$MIGRATIONS_DIR"):/migrations" \
         "$MIGRATE_IMAGE" create -ext sql -dir /migrations -seq -digits 4 "$1"
-    log "next: write both files, mirror the change into docs/schema.sql, then run: scripts/migrate.sh verify"
+    log "next: write both files, mirror the change into docs/data-model/schema.sql, then run: scripts/migrate.sh verify"
 }
 
 cmd_down() {
@@ -302,8 +302,8 @@ version_row() {
 expect_reference_schema() {
     schema_fingerprint "$SCRATCH_NAME" "$1" >"$WORK_DIR/actual.sql"
     if ! cmp -s "$WORK_DIR/reference.sql" "$WORK_DIR/actual.sql"; then
-        diff -u --label "docs/schema.sql" --label "$2" "$WORK_DIR/reference.sql" "$WORK_DIR/actual.sql" | head -n 200 >&2 || true
-        verify_fail "$2: schema differs from docs/schema.sql"
+        diff -u --label "docs/data-model/schema.sql" --label "$2" "$WORK_DIR/reference.sql" "$WORK_DIR/actual.sql" | head -n 200 >&2 || true
+        verify_fail "$2: schema differs from docs/data-model/schema.sql"
     fi
 }
 
@@ -320,8 +320,8 @@ cmd_verify() {
     drift=$(scratch_db drift)
     failing=$(scratch_db failing)
 
-    log "[1/6] an empty database migrated to the latest version equals docs/schema.sql"
-    psql_cli "$SCRATCH_NAME" "$reference" -f - <docs/schema.sql
+    log "[1/6] an empty database migrated to the latest version equals docs/data-model/schema.sql"
+    psql_cli "$SCRATCH_NAME" "$reference" -f - <docs/data-model/schema.sql
     schema_fingerprint "$SCRATCH_NAME" "$reference" >"$WORK_DIR/reference.sql"
     DATABASE_URL=$chain sub up
     expect_reference_schema "$chain" "migrated database"
@@ -350,7 +350,7 @@ cmd_verify() {
 
     log "[4/6] a Fase 1 database: up is refused, baseline adopts it, up completes it, data intact"
     psql_cli "$SCRATCH_NAME" "$legacy" -f - <"$MIGRATIONS_DIR/0001_init.up.sql"
-    psql_cli "$SCRATCH_NAME" "$legacy" -f - <docs/seed.sql
+    psql_cli "$SCRATCH_NAME" "$legacy" -f - <docs/data-model/seed.sql
     table_contents "$legacy" >"$WORK_DIR/legacy-before.txt"
     schema_fingerprint "$SCRATCH_NAME" "$legacy" >"$WORK_DIR/legacy-schema-before.sql"
     if output=$(DATABASE_URL=$legacy sub up 2>&1); then

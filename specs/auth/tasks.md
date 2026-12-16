@@ -59,14 +59,14 @@ Expected: all pass (modules downloaded, not yet imported).
 Implements design §3 (FR5, BR1, AC5).
 
 **Files:**
-- Modify: `docs/schema.sql` (new table + comments + trigger array)
-- Modify: `docs/entities.md` (new `User` section before `## Enums`)
-- Modify: `docs/seed.sql` (seed admin inside the existing `BEGIN;`/`COMMIT;` block)
+- Modify: `docs/data-model/schema.sql` (new table + comments + trigger array)
+- Modify: `docs/data-model/entities.md` (new `User` section before `## Enums`)
+- Modify: `docs/data-model/seed.sql` (seed admin inside the existing `BEGIN;`/`COMMIT;` block)
 
 **Interfaces:**
 - Produces: table `users(id uuid, code bigint, name text, email text unique, password_hash text, created_at, updated_at)`; seeded admin `admin@workshop.local` / `admin123` (bcrypt).
 
-- [ ] **Step 1: Add the table to `docs/schema.sql`**
+- [ ] **Step 1: Add the table to `docs/data-model/schema.sql`**
 
 Insert before the `-- ==== updated_at utility trigger ====` section, following the existing table style:
 
@@ -105,7 +105,7 @@ to:
 FOREACH tbl IN ARRAY ARRAY['customers', 'vehicles', 'products', 'services', 'service_orders', 'quotes', 'users']
 ```
 
-- [ ] **Step 3: Add the `User` entity to `docs/entities.md`**
+- [ ] **Step 3: Add the `User` entity to `docs/data-model/entities.md`**
 
 Insert before `## Enums`:
 
@@ -125,7 +125,7 @@ Administrative user of the API (authentication only in the MVP — no user CRUD)
 | updatedAt    | string | Record last update date/time, generated automatically.       |
 ```
 
-- [ ] **Step 4: Seed the initial admin in `docs/seed.sql`**
+- [ ] **Step 4: Seed the initial admin in `docs/data-model/seed.sql`**
 
 Add before `COMMIT;`:
 
@@ -146,7 +146,7 @@ ON CONFLICT (id) DO NOTHING;
 
 ```bash
 docker compose down -v && docker compose up -d
-docker compose cp docs/seed.sql db:/tmp/seed.sql
+docker compose cp docs/data-model/seed.sql db:/tmp/seed.sql
 docker compose exec db psql -U workshop -d automotive_workshop -f /tmp/seed.sql
 ```
 Expected: `COMMIT` with no errors. (Note: `docker compose up -d` may fail to start `api` until Task 10 adds `JWT_SECRET` — the `db` service is what matters here; `docker compose up -d db adminer` is enough.)
@@ -678,7 +678,7 @@ package auth
 ```go
 package auth
 
-// User is an administrative user (docs/entities.md "User").
+// User is an administrative user (docs/data-model/entities.md "User").
 type User struct {
 	ID           string
 	Code         int64
@@ -1261,7 +1261,7 @@ Implements design §9. Runs against the compose Postgres with the Task 2 seed ap
 
 ```go
 // Package handlers_test: HTTP integration tests. They require DATABASE_URL
-// pointing at a database with docs/schema.sql + docs/seed.sql applied and are
+// pointing at a database with docs/data-model/schema.sql + docs/data-model/seed.sql applied and are
 // skipped when it is not set.
 package handlers_test
 

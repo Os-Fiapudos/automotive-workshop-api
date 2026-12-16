@@ -2,9 +2,9 @@
 
 Ordered implementation checklist, each item traceable to a `design.md` section.
 
-- [x] T1 — `docs/entities.md`: add `ServiceOrderTrackingToken` entity; note the new
+- [x] T1 — `docs/data-model/entities.md`: add `ServiceOrderTrackingToken` entity; note the new
       `trackingToken` field on `ServiceOrder`'s creation response. (design.md §3, §5)
-- [x] T2 — `docs/schema.sql`: add `service_order_tracking_tokens` table + unique index on
+- [x] T2 — `docs/data-model/schema.sql`: add `service_order_tracking_tokens` table + unique index on
       `token_hash`. (design.md §3)
 - [x] T3 — `internal/shared/trackingtoken`: `Generate`/`Hash` + unit tests. (design.md §2)
 - [x] T4 — `internal/shared/apierror`: add `Unauthorized(code, message string) *Error`.
@@ -27,7 +27,7 @@ Ordered implementation checklist, each item traceable to a `design.md` section.
 - [x] T11 — `go build ./...`, `go vet ./...`, `go test ./...` all pass. (CLAUDE.md §6/§7)
 - [x] T12 — Review against `requirements.md`'s acceptance criteria (§5) before calling the
       feature done.
-- [x] T13 — `docs/openapi.yaml`: document `GET /api/v1/acompanhamento/{codigo}` (added after
+- [x] T13 — `docs/api/openapi.yaml`: document `GET /api/v1/acompanhamento/{codigo}` (added after
       the fact, on request — the original requirements/design/tasks above never scoped
       OpenAPI documentation in or out, unlike `auth`/`service-catalog`, which explicitly
       deferred it). Added a `tracking` tag, a `trackingToken` `apiKey`/header security

@@ -6,12 +6,12 @@ tasks depend on earlier ones.
 ## 1. Schema and docs (`design.md` §2, §3.1)
 
 - [ ] Add `vehicle_status` enum and `vehicles.status` column (`DEFAULT 'ACTIVE'`) to
-      `docs/schema.sql`, with `COMMENT ON COLUMN`.
+      `docs/data-model/schema.sql`, with `COMMENT ON COLUMN`.
 - [ ] Add `service_order_requested_services` table + `ix_..._service_id` index to
-      `docs/schema.sql`.
-- [ ] Update `docs/entities.md`: `Vehicle.status` field, `ServiceOrder.requestedServices`
+      `docs/data-model/schema.sql`.
+- [ ] Update `docs/data-model/entities.md`: `Vehicle.status` field, `ServiceOrder.requestedServices`
       field, `VehicleStatus` enum section.
-- [ ] Update `docs/seed.sql`: add `status` to every `INSERT INTO vehicles`; keep at least
+- [ ] Update `docs/data-model/seed.sql`: add `status` to every `INSERT INTO vehicles`; keep at least
       one vehicle `INACTIVE` to exercise the rejection path in tests/manual verification.
 
 ## 2. Spec traceability check
@@ -70,14 +70,14 @@ tasks depend on earlier ones.
 - [ ] `go build ./...`, `go vet ./...`, `go test ./...` pass locally.
 - [ ] `docker compose down -v && docker compose up -d`, reseed, manual `curl` against
       `POST /api/v1/service-orders` for a success case and each rejection case using
-      `docs/seed.sql` fixtures.
+      `docs/data-model/seed.sql` fixtures.
 - [ ] `DATABASE_URL=... go test ./...` (integration tests actually exercised, not skipped).
 - [ ] Re-check every acceptance-criteria checkbox in `requirements.md` §6 against the
       implementation before calling the feature done.
 
 ## 11. Fase 2 — requested products at opening (`design.md` §7, added 2026-10-12)
 
-- [x] `docs/schema.sql` / `docs/entities.md`: add `service_order_requested_products` table
+- [x] `docs/data-model/schema.sql` / `docs/data-model/entities.md`: add `service_order_requested_products` table
       and document `ServiceOrder.requestedProducts` (`design.md` §7.3).
 - [x] `model.go`: `RequestedProduct` value type; `ServiceOrder.RequestedProducts`;
       `NewServiceOrder` validates `Quantity > 0` per entry (`design.md` §7.1).
@@ -95,7 +95,7 @@ tasks depend on earlier ones.
 - [x] Integration tests: success case asserting `currentStock` unchanged; unknown/inactive
       product rejection; non-positive quantity rejection; duplicate-product-id rollback case
       (`design.md` §7.5).
-- [x] `docs/openapi.yaml`: add `requestedProducts` to `POST /api/v1/service-orders`'s
+- [x] `docs/api/openapi.yaml`: add `requestedProducts` to `POST /api/v1/service-orders`'s
       request schema and `PRODUCT_NOT_FOUND` to its error responses (`design.md` §7.4a).
 - [x] Re-run `go build ./...`, `go vet ./...`, `go test ./...`; re-check the new
       `requirements.md` §6 checkboxes added under "Added 2026-10-12".

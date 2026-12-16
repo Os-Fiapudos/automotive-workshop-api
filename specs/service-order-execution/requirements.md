@@ -96,7 +96,7 @@ No other `ServiceOrder.status` transition is implemented here.
 - `POST /api/v1/service-orders/{id}/deliver` — deliver the order.
 
 Named and pathed in English, under the existing `/api/v1/service-orders` collection,
-consistent with every other route this package already exposes (`docs/entities.md`'s
+consistent with every other route this package already exposes (`docs/data-model/entities.md`'s
 English-domain-language convention; only `ServiceOrder.status` values themselves stay in
 Portuguese). All four are `requireAuth`-protected, per `specs/auth/design.md` §7's
 "every non-public route requires auth" convention, which `service-order-diagnosis-quote`
@@ -104,12 +104,12 @@ and `service-order-query` already followed for every route they added.
 
 ## 6. Entity: ServiceExecution
 
-The Jira ticket's `ExecucaoServico` entity is the same concept `docs/entities.md` already
+The Jira ticket's `ExecucaoServico` entity is the same concept `docs/data-model/entities.md` already
 documents as `AuditServices` ("records the start and end of the execution of each service
 within a service order") — that entity exists in the schema/docs today but has no Go
 feature implementing it yet (`CLAUDE.md` §1). This feature is that first implementation,
 under the English name `ServiceExecution`. See `design.md` §2.3 for why its persisted shape
-changes from `docs/schema.sql`'s current (unused-by-code) event-log columns to one row per
+changes from `docs/data-model/schema.sql`'s current (unused-by-code) event-log columns to one row per
 execution with its own start/end timestamps.
 
 Fields: id, service order id, service id, started-at, ended-at (absent until finished).

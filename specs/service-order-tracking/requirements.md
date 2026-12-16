@@ -38,7 +38,7 @@ constraints, not by invention, and are recorded here for traceability:
 6. **Milestones content**: "os principais marcos" is satisfied by the existing
    `ServiceOrderHistory` trail (`event`, `previousStatus`, `newStatus`, `occurredAt`), which
    already records exactly the significant events of an order's lifecycle
-   (`docs/entities.md`). Its free-text `description` field is excluded from the public
+   (`docs/data-model/entities.md`). Its free-text `description` field is excluded from the public
    projection — the source spec's own exclusion list ("não devem ser expostos... informações
    administrativas") is written in terms of *kinds* of data, and free-text internal notes are
    the same kind of thing as the excluded PII: not necessary for "saber em qual etapa está o
@@ -85,7 +85,7 @@ my vehicle is at without contacting the workshop.
 `GET /api/v1/acompanhamento/{codigo}`
 
 - `{codigo}` is the service order's existing human-readable `code` (the same identifier
-  already used by `service_orders.code`, per `docs/entities.md`).
+  already used by `service_orders.code`, per `docs/data-model/entities.md`).
 - Token is sent via the `X-Tracking-Token` request header (§0 item 2).
 - Does not require the administrative JWT — `middleware.RequireAuth` is not applied to
   this route.

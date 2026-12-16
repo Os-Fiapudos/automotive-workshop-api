@@ -130,7 +130,7 @@ func main() {
 	// these routes were unauthenticated, and one of them
 	// (GET /api/v1/customers/document/{document}) let anyone retrieve a
 	// customer's name/phone/e-mail from a guessed/generated CPF/CNPJ with no
-	// credential at all — see docs/owasp-vulnerability-and-coverage-report.md
+	// credential at all — see docs/security/owasp-vulnerability-and-coverage-report.md
 	// VULN-01.
 	customer.RegisterRoutes(router, customerService, requireAuth)
 
@@ -145,7 +145,7 @@ func main() {
 	// as an alternate identifier, so combined with the customer lookup above
 	// it let an unauthenticated caller confirm a CPF/CNPJ was a registered
 	// customer and open orders in their name — see
-	// docs/owasp-vulnerability-and-coverage-report.md VULN-02.
+	// docs/security/owasp-vulnerability-and-coverage-report.md VULN-02.
 	httpapi.RegisterRoutes(router, serviceOrderUseCases, requireAuth)
 
 	// Service Order Tracking (specs/service-order-tracking, RF12): a
@@ -157,7 +157,7 @@ func main() {
 
 	// Explicit timeouts instead of http.ListenAndServe: a server with no read timeout
 	// keeps slow or idle connections open indefinitely, which is a denial-of-service
-	// vector (gosec G114, CWE-676 — docs/security-report.md, finding SAST-02).
+	// vector (gosec G114, CWE-676 — docs/security/security-report.md, finding SAST-02).
 	server := &http.Server{
 		Addr:              ":" + configuration.Port,
 		Handler:           router,

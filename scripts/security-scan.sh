@@ -7,7 +7,7 @@
 #   scripts/security-scan.sh
 #
 # Output: security/govulncheck.json, security/gosec.json (both git-ignored), plus the tool
-# versions on stdout so they can be quoted in docs/security-report.md (BR-Q3).
+# versions on stdout so they can be quoted in docs/security/security-report.md (BR-Q3).
 #
 # Both tools are run through `go run <module>@<version>`, which resolves in its own module
 # context: nothing is added to this project's go.mod/go.sum and the Go 1.22 ceiling of the
@@ -18,7 +18,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-# Keep in sync with .github/workflows/ci.yml and docs/security-report.md.
+# Keep in sync with .github/workflows/ci.yml and docs/security/security-report.md.
 GOVULNCHECK_VERSION=v1.7.0
 GOSEC_VERSION=v2.28.0
 
@@ -48,6 +48,6 @@ go run "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" \
 echo
 echo "Reports written to $OUTPUT_DIR/"
 if [[ $govulncheck_status -ne 0 ]]; then
-    echo "govulncheck reported findings (exit $govulncheck_status) — triage them into docs/security-report.md"
+    echo "govulncheck reported findings (exit $govulncheck_status) — triage them into docs/security/security-report.md"
 fi
 exit 0

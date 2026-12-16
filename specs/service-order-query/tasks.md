@@ -72,7 +72,7 @@ Each task references the `design.md` section it implements.
 
 ## 8. Documentation (`design.md` §4)
 
-- [x] `docs/openapi.yaml`: `service-orders` tag, two new paths, filter/pagination
+- [x] `docs/api/openapi.yaml`: `service-orders` tag, two new paths, filter/pagination
       parameters, list/detail response schemas, `bearerAuth` requirement; update
       `info.description` to stop saying `ServiceOrder` isn't exposed via HTTP.
 
@@ -102,7 +102,7 @@ Each task references the `design.md` section it implements.
 - [x] `internal/handlers_test/service_order_test.go`: end-to-end case seeding orders across
       all seven statuses against Postgres, asserting the exact unfiltered listing order and
       the exclusion, plus one explicit `status=COMPLETED` call returning that order.
-- [x] `docs/openapi.yaml`: update the `GET /api/v1/service-orders` description per
+- [x] `docs/api/openapi.yaml`: update the `GET /api/v1/service-orders` description per
       `design.md` §4's 2026-10-12 note (new default order/exclusion, `status`-filter
       override).
 - [x] Re-run `go build ./...`, `go vet ./...`, `go test ./...`; re-check

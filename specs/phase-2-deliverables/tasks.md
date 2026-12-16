@@ -9,7 +9,7 @@ implementation being far enough along to describe or demo truthfully.
 
 ## 2. Collection currency (`design.md` §2)
 
-- [x] Confirm `docs/openapi.yaml` includes every endpoint listed in `design.md` §2's table
+- [x] Confirm `docs/api/openapi.yaml` includes every endpoint listed in `design.md` §2's table
       (each already a task in its owning spec — this is a cross-check, not new work).
 - [x] Update Bruno/Postman/Insomnia collections to match. 2026-10-27: Bruno and Postman were
       current; Insomnia gained the external quote decision (approve/reject) and the external

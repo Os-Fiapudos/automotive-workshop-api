@@ -13,7 +13,7 @@ This is the direct follow-up explicitly deferred by
 > on top of the `ServiceOrder` created here, with automatic price calculation and status
 > transitions (`RECEIVED` → `IN_DIAGNOSIS` → ...).
 
-`docs/schema.sql` already models Orçamento/ItemOrçamento as `quotes`/`quote_products`/
+`docs/data-model/schema.sql` already models Orçamento/ItemOrçamento as `quotes`/`quote_products`/
 `quote_services` (English translation, per `CLAUDE.md` §8), created together with
 `ServiceOrder`'s own tables even though no feature writes to them yet. This card is the
 first feature to write to those tables.

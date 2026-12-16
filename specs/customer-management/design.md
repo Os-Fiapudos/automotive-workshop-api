@@ -111,13 +111,13 @@ twice) became visible in the actual code — not designed upfront.
 - `CustomerRepository` is implemented against `pgx v5` (`pgxpool.Pool`), injected into
   `CustomerService` from `cmd/api/main.go`.
 - The Postgres `document` unique index already exists
-  (`ux_customers_document` in `docs/schema.sql`) and remains the final authority on
+  (`ux_customers_document` in `docs/data-model/schema.sql`) and remains the final authority on
   uniqueness. The service performs a pre-check (`ExistsByDocument`) to return a clean `409`
   in the common case, but **also** maps the Postgres unique-violation error
   (`SQLSTATE 23505`) to the same domain error, so a race between two concurrent requests is
   still caught correctly (`requirements.md` §3.4 cannot rely on `ExistsByDocument` alone —
   see task background, "the application must not depend only on `existsByDocumento()`").
-- `docs/schema.sql` also has a **pre-existing** partial unique index on `email`
+- `docs/data-model/schema.sql` also has a **pre-existing** partial unique index on `email`
   (`ux_customers_email`, present since before this feature) — `requirements.md` §3.4.1.
   `SQLSTATE 23505` alone does not say *which* unique index was violated, so
   `PostgresCustomerRepository` inspects `pgconn.PgError.ConstraintName` and maps
@@ -132,7 +132,7 @@ twice) became visible in the actual code — not designed upfront.
   real request that returned `DUPLICATE_DOCUMENT` for what was actually a duplicate email;
   see `requirements.md` §3.4.1 for the corrected requirement.)
 - No migration tool is introduced. Per `CLAUDE.md` §14, schema changes are still applied by
-  editing `docs/schema.sql` directly and recreating the Docker volume
+  editing `docs/data-model/schema.sql` directly and recreating the Docker volume
   (`docker compose down -v && docker compose up -d`) — this feature adds two columns and
   two enums to `customers` (see §2 below), following that existing flow. An incremental
   migration tool remains "To be defined" for when the schema must evolve after a shared/
@@ -200,10 +200,10 @@ twice) became visible in the actual code — not designed upfront.
 
 ### 2.1 Customer (updated)
 
-`docs/entities.md`'s `Customer` entity does not yet have a status or an explicit document
+`docs/data-model/entities.md`'s `Customer` entity does not yet have a status or an explicit document
 type field, both of which this feature's requirements need (`requirements.md` §3.5–§3.8 and
 the "Tipo do documento" field called out in the originating task). Per `CLAUDE.md` §10,
-these are added to `docs/entities.md`, `docs/schema.sql`, and the Go code together:
+these are added to `docs/data-model/entities.md`, `docs/data-model/schema.sql`, and the Go code together:
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -240,7 +240,7 @@ schema (`product_type`, `quote_status`, ...) is a stored enum, not a computed va
 
 ## 3. Persistence design
 
-### 3.1 Schema changes (`docs/schema.sql`)
+### 3.1 Schema changes (`docs/data-model/schema.sql`)
 
 ```sql
 DO $$ BEGIN
@@ -255,10 +255,10 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 plus two new columns on the `customers` table: `document_type customer_document_type NOT
 NULL` and `status customer_status NOT NULL DEFAULT 'ACTIVE'`.
 
-`docs/schema.sql` is only ever applied against a brand-new Docker volume
+`docs/data-model/schema.sql` is only ever applied against a brand-new Docker volume
 (`docker-entrypoint-initdb.d`, per `CLAUDE.md` §14) — no shared/production volume exists
 yet. So, unlike a real incremental migration, this change is made directly in the
-`CREATE TABLE customers` statement itself (and in `docs/seed.sql`'s `INSERT`, which must now
+`CREATE TABLE customers` statement itself (and in `docs/data-model/seed.sql`'s `INSERT`, which must now
 supply `document_type`), not as a separate `ALTER TABLE`. Anyone with a local volume created
 before this change picks it up the normal way already documented in `CLAUDE.md` §5/§14:
 `docker compose down -v && docker compose up -d`. An incremental migration tool remains

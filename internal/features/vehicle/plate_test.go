@@ -24,7 +24,7 @@ func TestValidatePlateAcceptsLegacyAndMercosul(t *testing.T) {
 	valid := []string{
 		"ABC1234", // legacy
 		"ABC1D23", // Mercosul
-		"DEF4E56", // Mercosul, matches docs/seed.sql
+		"DEF4E56", // Mercosul, matches docs/data-model/seed.sql
 		"GHI9999", // legacy
 	}
 	for _, plate := range valid {

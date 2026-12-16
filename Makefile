@@ -211,7 +211,7 @@ build: ## Compila o binário da API
 .PHONY: seed
 seed: ## Aplica dados de exemplo (seed.sql) no banco via Docker
 	@echo 'Copiando seed.sql para o container...'
-	$(COMPOSE) cp docs/seed.sql db:/tmp/seed.sql
+	$(COMPOSE) cp docs/data-model/seed.sql db:/tmp/seed.sql
 	$(COMPOSE) exec -T db psql -U $(DB_USER) -d $(DB_NAME) -f /tmp/seed.sql
 	@echo 'Seed aplicado com sucesso!'
 	@echo '  Usuário admin: admin@workshop.local / admin123'

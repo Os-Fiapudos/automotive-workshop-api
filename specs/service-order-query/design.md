@@ -84,7 +84,7 @@ Query parameters on `GET /api/v1/service-orders`, all optional and combined with
 | Param | Maps to | Matching |
 | --- | --- | --- |
 | `code` | `service_orders.code` | exact (parsed as int64; a non-numeric value is a `400 VALIDATION_ERROR`, not silently ignored — it can never match a real order, but a client sending garbage should learn that, unlike `page`/`pageSize`, which have a sane default to fall back to) |
-| `status` | `service_orders.status` | exact, validated against the six values `docs/entities.md`'s `ServiceOrderStatus` enum documents (`RECEIVED`, `IN_DIAGNOSIS`, `AWAITING_APPROVAL`, `IN_PROGRESS`, `COMPLETED`, `DELIVERED`) — not just the three this package currently has `Status` constants for (§1.6 below), since the other three are real, documented values a caller may reasonably filter for even though no feature transitions an order into them yet |
+| `status` | `service_orders.status` | exact, validated against the six values `docs/data-model/entities.md`'s `ServiceOrderStatus` enum documents (`RECEIVED`, `IN_DIAGNOSIS`, `AWAITING_APPROVAL`, `IN_PROGRESS`, `COMPLETED`, `DELIVERED`) — not just the three this package currently has `Status` constants for (§1.6 below), since the other three are real, documented values a caller may reasonably filter for even though no feature transitions an order into them yet |
 | `document` | `customers.document` | exact, normalized the same way `service-order-opening`'s own `resolveCustomer` already normalizes an inbound customer document (`internal/shared/document.Normalize`), so a formatted or unformatted CPF/CNPJ both work |
 | `licensePlate` | `vehicles.license_plate` | exact, trimmed and upper-cased before matching (plates are stored normalized already by `vehicle`; this feature cannot reuse `vehicle`'s own `plate.Normalize` without importing another feature's package — `CLAUDE.md` §9.2 — so it applies this same minimal, dependency-free normalization instead) |
 | `createdFrom` / `createdTo` | `service_orders.created_at` | inclusive range bound, each parsed as RFC3339 (`time.RFC3339`) — the same format Go's `encoding/json` already uses for every `time.Time` field this project returns, so a client filtering by a value it just read back from a previous response needs no reformatting; an unparseable value is a `400 VALIDATION_ERROR` |
@@ -161,7 +161,7 @@ majority, actually-paginated precedent instead of picking a third shape.
 ### 1.6 Domain/model additions
 
 `model.go` gains:
-- `ServiceOrderHistory`, mirroring `docs/entities.md`'s `ServiceOrderHistory` entity
+- `ServiceOrderHistory`, mirroring `docs/data-model/entities.md`'s `ServiceOrderHistory` entity
   (`ID`, `ServiceOrderID`, `OccurredAt`, `Event`, `Description`, `PreviousStatus`,
   `NewStatus`) — read-only, this feature never writes a history row, only reads the ones
   `service-order-opening`/`service-order-diagnosis-quote` already write.
@@ -332,13 +332,13 @@ Handlers (`handler.go`):
 
 ## 2. Domain model additions
 
-### 2.1 `docs/entities.md`
+### 2.1 `docs/data-model/entities.md`
 
 No entity/field changes — `ServiceOrder`, `Quote`, `QuoteItem`, `ServiceOrderHistory` are
 already fully documented there (`service-order-diagnosis-quote` wrote them in). This feature
 only reads what already exists.
 
-### 2.2 `docs/schema.sql` / `docs/seed.sql`
+### 2.2 `docs/data-model/schema.sql` / `docs/data-model/seed.sql`
 
 No schema changes — every table this feature reads (`service_orders`, `customers`,
 `vehicles`, `service_order_requested_services`, `services`, `quotes`, `quote_products`,
@@ -366,7 +366,7 @@ hand-written fakes, no mocking library.
 
 ## 4. Documentation
 
-`docs/openapi.yaml` gains a `service-orders` tag and two new paths
+`docs/api/openapi.yaml` gains a `service-orders` tag and two new paths
 (`/api/v1/service-orders`, `/api/v1/service-orders/{id}` — the latter documented as
 accepting either a UUID or a sequential code, per §1.2), documenting every filter query
 parameter, the pagination parameters, the `bearerAuth` requirement, and the list/detail
@@ -377,7 +377,7 @@ description is updated to document the new default ordering/exclusion rule (§1.
 
 The existing `/api/v1/customers`/`/api/v1/vehicles` paths and the
 document's `info.description` (which currently says `ServiceOrder`/`Quote` are "documented in
-docs/entities.md but not yet implemented/exposed via HTTP") are updated to stop claiming
+docs/data-model/entities.md but not yet implemented/exposed via HTTP") are updated to stop claiming
 service orders aren't exposed via HTTP, without otherwise touching content out of this
 feature's scope (auth, service catalog, product remain undocumented there, unchanged).
 

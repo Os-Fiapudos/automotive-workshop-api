@@ -101,7 +101,7 @@ start a later numbered section before the previous one's suite is green (`design
 
 - [x] Inventory of `auth`, `customer`, `vehicle`, `product`, `service-catalog`,
       `service-order-tracking` (file and package level) and the before/after dependency map
-      in `docs/architecture-dependency-map.md` (`requirements.md` §7.1).
+      in `docs/architecture/architecture-dependency-map.md` (`requirements.md` §7.1).
 - [x] Move the repository port of `customer`, `vehicle`, `product` from `repository.go` to
       `service.go` (`requirements.md` §7.2) — suite green.
 - [x] Status update, quote notifier and Resend adapter placed per `requirements.md` §7.3.
@@ -110,7 +110,7 @@ start a later numbered section before the previous one's suite is green (`design
 - [x] `architecture_test.go` checks transitive dependencies with `go list -deps`
       (`requirements.md` §7.5); verified to fail when a forbidden import is introduced.
 - [x] `AGENTS.md` updated identically to `CLAUDE.md` (`requirements.md` §7.6).
-- [x] Collections (`docs/postman-collection.json`, `docs/insomnia-collection.json`,
+- [x] Collections (`docs/api/postman-collection.json`, `docs/api/insomnia-collection.json`,
       `bruno/`) still match the routes — no route, method or body changed.
       The Postman collection (50 requests, newman 6.2.1) was run on a fresh database against
       the API image built from `c6e4677` and from this branch. All 50 status codes and

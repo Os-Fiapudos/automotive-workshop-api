@@ -169,7 +169,7 @@ Same two-layer convention every other use case in this package follows
 
 ## 3. Documentation
 
-`docs/openapi.yaml`: new path under the existing `service-orders` tag, its three query
+`docs/api/openapi.yaml`: new path under the existing `service-orders` tag, its three query
 parameters, response schema, `bearerAuth` requirement — same pattern
 `service-order-query`'s own OpenAPI addition already followed.
 

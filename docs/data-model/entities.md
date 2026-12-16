@@ -11,13 +11,13 @@
 | documentType | string  | Document kind: `CPF` (individual) or `CNPJ` (company), derived from the document at write time. |
 | phone        | string  | Main contact phone number.                                             |
 | email        | string? | Contact e-mail, used for notifications and communication. Optional.    |
-| status       | string  | Customer situation: `ACTIVE` or `INACTIVE`. Starts `ACTIVE`; moves to `INACTIVE` only via explicit deactivation (never back automatically). See [specs/customer-management](../specs/customer-management/). |
+| status       | string  | Customer situation: `ACTIVE` or `INACTIVE`. Starts `ACTIVE`; moves to `INACTIVE` only via explicit deactivation (never back automatically). See [specs/customer-management](../../specs/customer-management/). |
 | createdAt    | string  | Record creation date/time, generated automatically.                    |
 | updatedAt    | string  | Record last update date/time, generated automatically.                 |
 
 > **Service Order integration**: opening a new service order validates that the referenced
 > customer's `status` is `ACTIVE`, rejecting an unknown or `INACTIVE` customer. Implemented
-> in [specs/service-order-opening](../specs/service-order-opening/); originally recorded as
+> in [specs/service-order-opening](../../specs/service-order-opening/); originally recorded as
 > a future note here and in `specs/customer-management/requirements.md` §7.1, now fulfilled.
 
 ## Vehicle
@@ -32,13 +32,13 @@
 | year        | number | Vehicle manufacturing/model year.                                      |
 | color       | string | Vehicle's predominant color.                                           |
 | customerId  | uuid   | Reference to the owning `Customer`.                                    |
-| status      | string | Vehicle situation: `ACTIVE` or `INACTIVE`. Starts `ACTIVE`; moves to `INACTIVE` only via explicit deactivation (never back automatically). See [specs/vehicle-management](../specs/vehicle-management/). |
+| status      | string | Vehicle situation: `ACTIVE` or `INACTIVE`. Starts `ACTIVE`; moves to `INACTIVE` only via explicit deactivation (never back automatically). See [specs/vehicle-management](../../specs/vehicle-management/). |
 | createdAt   | string | Record creation date/time, generated automatically.                    |
 | updatedAt   | string | Record last update date/time, generated automatically.                 |
 
 > **Service Order integration**: opening a new service order validates that the referenced
 > vehicle's `status` is `ACTIVE`, rejecting an unknown or `INACTIVE` vehicle. Implemented in
-> [specs/service-order-opening](../specs/service-order-opening/); originally recorded as a
+> [specs/service-order-opening](../../specs/service-order-opening/); originally recorded as a
 > future note here and in `specs/vehicle-management/requirements.md` §7.1, now fulfilled.
 
 ## Product
@@ -79,7 +79,7 @@
 | customerId  | uuid      | Reference to the requesting `Customer`.                                                                     |
 | vehicleId   | uuid      | Reference to the `Vehicle` being serviced.                                                                  |
 | openedAt    | string    | Date/time the service order was opened.                                                                     |
-| status      | string    | Current status of the service order: `RECEIVED` (vehicle received) → `IN_DIAGNOSIS` (under diagnosis) → `AWAITING_APPROVAL` (quote sent to customer) → `IN_PROGRESS` (work in progress) → `COMPLETED` (work completed) → `DELIVERED` (vehicle returned to customer). `AWAITING_APPROVAL` branches to `CANCELED` instead of `IN_PROGRESS` if the customer rejects the quote (see [specs/service-order-quote-decision](../specs/service-order-quote-decision/)). |
+| status      | string    | Current status of the service order: `RECEIVED` (vehicle received) → `IN_DIAGNOSIS` (under diagnosis) → `AWAITING_APPROVAL` (quote sent to customer) → `IN_PROGRESS` (work in progress) → `COMPLETED` (work completed) → `DELIVERED` (vehicle returned to customer). `AWAITING_APPROVAL` branches to `CANCELED` instead of `IN_PROGRESS` if the customer rejects the quote (see [specs/service-order-quote-decision](../../specs/service-order-quote-decision/)). |
 | quote       | Quote     | Quote linked to this service order.                                                                         |
 | requestedServices | Service[] | Services initially requested when the order was opened — the customer's stated demand, not the definitive priced quote (see `quote`). |
 | requestedProducts | RequestedProduct[] | Products/parts initially requested when the order was opened, each `{productId, quantity}` (positive integer quantity, each product at most once) — unpriced demand only: not a stock reservation and not a stock debit. Stock is only debited later by the stock-usage flow. |
@@ -106,9 +106,9 @@
 | serviceOrderId | uuid       | Reference to the `ServiceOrder` this quote belongs to.                               |
 | totalAmount    | number     | Total quote amount (sum of products and services).                                   |
 | status         | string     | Quote status: `PENDING` (awaiting customer response), `APPROVED` (customer accepted) or `REJECTED` (customer declined). |
-| version        | number     | Incremented every time the quote is (re)composed (see [specs/service-order-diagnosis-quote](../specs/service-order-diagnosis-quote/)). |
+| version        | number     | Incremented every time the quote is (re)composed (see [specs/service-order-diagnosis-quote](../../specs/service-order-diagnosis-quote/)). |
 | generatedAt    | string     | Date/time the quote was first generated (composed).                                  |
-| sentAt         | string?    | Date/time the quote was sent to the customer (see [specs/service-order-quote-decision](../specs/service-order-quote-decision/)). Optional, filled only once sent. |
+| sentAt         | string?    | Date/time the quote was sent to the customer (see [specs/service-order-quote-decision](../../specs/service-order-quote-decision/)). Optional, filled only once sent. |
 | sentVersion    | number?    | The `version` that was actually sent to the customer. Optional, filled only once sent. |
 | respondedAt    | string?    | Date/time the customer responded (approved/rejected). Optional, filled only after a response. |
 | products       | QuoteItem[] | List of products/parts included in the quote, each with its own snapshot (see `QuoteItem` below). |
@@ -120,8 +120,8 @@
 
 A single line of a `Quote` — a product/part or a service, with the description, quantity,
 and price applied at the moment it was included in the quote. Introduced by
-[specs/service-order-diagnosis-quote](../specs/service-order-diagnosis-quote/); see
-`docs/schema.sql`'s `quote_products`/`quote_services` for the physical model.
+[specs/service-order-diagnosis-quote](../../specs/service-order-diagnosis-quote/); see
+`docs/data-model/schema.sql`'s `quote_products`/`quote_services` for the physical model.
 
 | Field         | Type   | Description                                                                       |
 | ------------- | ------ | ------------------------------------------------------------------------------------ |
@@ -148,7 +148,7 @@ traceability purposes.
 | id             | uuid   | Technical identifier of the history record.                                        |
 | serviceOrderId | uuid   | Reference to the `ServiceOrder` this event belongs to.                             |
 | occurredAt     | string | Date/time the event occurred.                                                      |
-| event          | string | Type of recorded event: `creation`, `diagnosis_started`, `quote_composed`, `quote_sent`, `approval`, `completion`, `cancellation` or `delivery`. `quote_sent`, `approval` (for `AWAITING_APPROVAL` → `IN_PROGRESS`) and `cancellation` (for `AWAITING_APPROVAL` → `CANCELED`) are produced by [specs/service-order-quote-decision/](../specs/service-order-quote-decision/); `delivery` and `completion` (`IN_PROGRESS` → `COMPLETED`) by [specs/service-order-execution/](../specs/service-order-execution/). |
+| event          | string | Type of recorded event: `creation`, `diagnosis_started`, `quote_composed`, `quote_sent`, `approval`, `completion`, `cancellation` or `delivery`. `quote_sent`, `approval` (for `AWAITING_APPROVAL` → `IN_PROGRESS`) and `cancellation` (for `AWAITING_APPROVAL` → `CANCELED`) are produced by [specs/service-order-quote-decision/](../../specs/service-order-quote-decision/); `delivery` and `completion` (`IN_PROGRESS` → `COMPLETED`) by [specs/service-order-execution/](../../specs/service-order-execution/). |
 | description    | string | Details of what happened in the event.                                             |
 | previousStatus | string | Service order status immediately before the event.                                 |
 | newStatus      | string | Service order status immediately after the event.                                  |
@@ -158,7 +158,7 @@ traceability purposes.
 Grants a customer read-only access to their own `ServiceOrder`'s tracking view
 (`GET /api/v1/acompanhamento/{codigo}`) without the administrative JWT. One token is
 auto-generated per `ServiceOrder` when it is created; only its hash is stored. See
-[specs/service-order-tracking](../specs/service-order-tracking/).
+[specs/service-order-tracking](../../specs/service-order-tracking/).
 
 | Field          | Type    | Description                                                                    |
 | -------------- | ------- | ---------------------------------------------------------------------------------- |
@@ -177,7 +177,7 @@ auto-generated per `ServiceOrder` when it is created; only its hash is stored. S
 
 Records one execution of a service within a service order, for time-tracking and
 productivity control. Implemented in Go as `ServiceExecution` by
-[specs/service-order-execution/](../specs/service-order-execution/) — the first feature to
+[specs/service-order-execution/](../../specs/service-order-execution/) — the first feature to
 implement this entity; see that spec's `design.md` §1.3 for why the persisted shape is one
 row per execution (with its own start/end timestamps) rather than a start/end event log.
 
@@ -193,9 +193,9 @@ row per execution (with its own start/end timestamps) rather than a start/end ev
 
 Ledger of every change to a `Product`'s stock balance. Two producers write to it: a
 product's own manual adjustment (`serviceOrderId` absent —
-[specs/product-management](../specs/product-management/)) and a service order's
+[specs/product-management](../../specs/product-management/)) and a service order's
 parts/supplies usage deduction and its reversal (`serviceOrderId` present —
-[specs/service-order-stock-usage](../specs/service-order-stock-usage/)).
+[specs/service-order-stock-usage](../../specs/service-order-stock-usage/)).
 
 | Field              | Type    | Description                                                                    |
 | ------------------ | ------- | ---------------------------------------------------------------------------------- |

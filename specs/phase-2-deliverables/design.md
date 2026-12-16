@@ -45,10 +45,10 @@ plan's other specs against each collection format the README will link:
 | `POST /api/v1/service-orders/{id}/quote/decision` | `specs/service-order-quote-decision/` |
 | `POST /api/v1/service-orders/{id}/status` | `specs/service-order-status-update/` |
 
-`docs/openapi.yaml` is the source of truth each of those specs' own `tasks.md` already
+`docs/api/openapi.yaml` is the source of truth each of those specs' own `tasks.md` already
 updates (each has its own "Documentation" task) — this feature's job is to confirm
 Bruno/Postman/Insomnia (hand-maintained collections, `docs/`/`bruno/`) are regenerated or
-hand-updated to match, since those do not auto-derive from `docs/openapi.yaml` in this
+hand-updated to match, since those do not auto-derive from `docs/api/openapi.yaml` in this
 project today.
 
 ## 3. Architecture diagrams

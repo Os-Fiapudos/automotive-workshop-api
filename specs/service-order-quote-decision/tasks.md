@@ -2,10 +2,10 @@
 
 Each task references the `design.md` section it implements. All tasks below are complete.
 
-1. **Schema** (design.md §1.5, §2) — `docs/schema.sql`: add `CANCELED` to
+1. **Schema** (design.md §1.5, §2) — `docs/data-model/schema.sql`: add `CANCELED` to
    `service_order_status`; add `quote_sent` to `history_event`; add `version`/`sent_at`/
-   `sent_version` + their `CHECK` constraints to `quotes`. `docs/entities.md`: document the
-   new status, event, and `Quote` fields. `docs/seed.sql`: backfill `version`/`sent_at`/
+   `sent_version` + their `CHECK` constraints to `quotes`. `docs/data-model/entities.md`: document the
+   new status, event, and `Quote` fields. `docs/data-model/seed.sql`: backfill `version`/`sent_at`/
    `sent_version` for existing seed quotes.
 2. **Domain model** (design.md §1.3) — `model.go`: add `StatusCanceled`; delete
    `markAwaitingApproval`; add `sendQuote`/`approveQuote`/`rejectQuote`; add `Quote.Version`/
@@ -74,7 +74,7 @@ Each task references the `design.md` section it implements. All tasks below are 
       missing/wrong secret → `401` with zero side effects, invalid `decision` value → `400`,
       and a regression check that the two existing tracking-token endpoints are unaffected
       (AC20).
-- [x] `docs/openapi.yaml`: document the new endpoint, its header, and its two response
+- [x] `docs/api/openapi.yaml`: document the new endpoint, its header, and its two response
       statuses.
 - [x] Re-run `go build ./...`, `go vet ./...`, `go test ./...`; re-check AC15–AC20 in
       `requirements.md` §9.1.

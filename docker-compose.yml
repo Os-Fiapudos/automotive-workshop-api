@@ -42,7 +42,7 @@ services:
       db:
         condition: service_healthy
 
-  # One-shot: development sample data and users (docs/seed.sql, idempotent),
+  # One-shot: development sample data and users (docs/data-model/seed.sql, idempotent),
   # after the migrations, on every `up`. Nothing waits on it, so a seed failure
   # never keeps the API down.
   seed:
@@ -54,7 +54,7 @@ services:
       PGDATABASE: ${POSTGRES_DB:-automotive_workshop}
     command: ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", "/seed/seed.sql"]
     volumes:
-      - ./docs/seed.sql:/seed/seed.sql:ro
+      - ./docs/data-model/seed.sql:/seed/seed.sql:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -125,7 +125,7 @@ services:
     environment:
       SWAGGER_JSON: /openapi.yaml
     volumes:
-      - ./docs/openapi.yaml:/openapi.yaml:ro
+      - ./docs/api/openapi.yaml:/openapi.yaml:ro
     ports:
       - "${SWAGGER_UI_PORT:-8082}:8080"
 

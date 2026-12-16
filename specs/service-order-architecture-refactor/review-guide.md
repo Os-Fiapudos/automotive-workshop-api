@@ -8,7 +8,7 @@ not to flag. Read it before the diff.
 - this file;
 - the three spec files next to it (`requirements.md` §7 takes precedence over §1–§6,
   `design.md` §9 over §1–§7);
-- `docs/f2-us01-decision-log.md`;
+- `docs/architecture/f2-us01-decision-log.md`;
 - the diff `git diff origin/develop...chore/F2-US01-clean-architecture-service-order`.
 
 Prompts are in §8.
@@ -147,7 +147,7 @@ The baseline is `develop@6779547` (= `vertical-slice-arch`) unless noted.
 ## 5. Out of scope — do not flag as defects of this PR
 
 - **Package-level layering of the six flat modules.** It is recorded debt (`requirements.md`
-  §7.2, `specs/architecture.md` decision 22, `docs/architecture-dependency-map.md`).
+  §7.2, `specs/architecture.md` decision 22, `docs/architecture/architecture-dependency-map.md`).
 - **Portuguese `/acompanhamento/.../orcamento/aprovar|reprovar` routes** and **the two error
   envelopes**: open decisions (`CLAUDE.md` §8, §17).
 - **Duplicated `httpsupport.go` and tracking-header constant across features**

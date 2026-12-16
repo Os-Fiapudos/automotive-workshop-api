@@ -85,7 +85,7 @@ Out of scope (explicitly not implemented by this feature):
   not yet covered, by other specs.
 - Report export, caching, or role/permission-scoped visibility beyond "valid JWT" (see BR7).
 - A "diagnosis" entity separate from the order's `status` and its `service_order_history`
-  entry — `docs/entities.md` has no such entity; "diagnosis" in the detail view is the
+  entry — `docs/data-model/entities.md` has no such entity; "diagnosis" in the detail view is the
   order's current `status` plus its `diagnosis_started` history event, not a new field.
 - Changing where `POST /api/v1/service-orders` sits on the auth allowlist (`CLAUDE.md` §1)
   — unrelated to this feature, and an explicitly open decision on its own.
@@ -124,7 +124,7 @@ Both require `Authorization: Bearer <token>` (RNF02).
 9. An unknown id or code returns `404`; a value that is neither a valid UUID nor a valid
    integer also returns `404` (it can never match a real order — see `design.md` §1.9).
 10. Every route in this feature returns `401` without a valid bearer token.
-11. `docs/openapi.yaml` documents both endpoints, their filters, and pagination.
+11. `docs/api/openapi.yaml` documents both endpoints, their filters, and pagination.
 12. **Added 2026-10-12.** `GET /api/v1/service-orders?status=COMPLETED` (and `=DELIVERED`,
     `=CANCELED`) still returns the matching orders — the default exclusion (BR3) only
     applies when `status` is not supplied.

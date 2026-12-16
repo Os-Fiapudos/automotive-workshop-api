@@ -11,7 +11,7 @@ const defaultJWTTTL = time.Hour
 // minJWTSecretLength is the minimum byte length accepted for JWT_SECRET. A
 // short/trivial secret undermines HS256 signing regardless of everything
 // else being correct — the signature's strength is entirely a function of
-// this value's entropy (docs/owasp-vulnerability-and-coverage-report.md
+// this value's entropy (docs/security/owasp-vulnerability-and-coverage-report.md
 // VULN-05). 32 bytes (256 bits) matches the entropy already used for
 // tracking tokens (internal/shared/trackingtoken).
 const minJWTSecretLength = 32

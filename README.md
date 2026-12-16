@@ -243,7 +243,7 @@ Na CI, o ambiente é efêmero: o cluster nasce dentro do runner e é destruído 
 | Provisionamento com Terraform (recursos criados, aplicar, destruir) | [Infraestrutura com Terraform e Deploy em Kubernetes](#infraestrutura-com-terraform-e-deploy-em-kubernetes) e [`infra/README.md`](infra/README.md) |
 | Deploy em Kubernetes (ordem, Secrets, rollout, acesso) | [`k8s/README.md`](k8s/README.md) e [Ambiente de demonstração](#ambiente-de-demonstração-máquina-local) |
 | Pipeline de CI/CD (gatilhos, execução manual, falha controlada) | [Pipeline de CI/CD](#pipeline-de-cicd) |
-| Collection completa da API | [Postman](docs/postman-collection.json), [Insomnia](docs/insomnia-collection.json), [Bruno](bruno/), [OpenAPI/Swagger](docs/openapi.yaml) — veja [Coleções para Testes](#coleções-para-testes-bruno-postman-e-insomnia) |
+| Collection completa da API | [Postman](docs/api/postman-collection.json), [Insomnia](docs/api/insomnia-collection.json), [Bruno](bruno/), [OpenAPI/Swagger](docs/api/openapi.yaml) — veja [Coleções para Testes](#coleções-para-testes-bruno-postman-e-insomnia) |
 
 ### Evidências da execução
 
@@ -307,7 +307,7 @@ O projeto combina duas abordagens, cada uma num nível diferente:
   | `adapter/postgres` | implementação das portas com SQL parametrizado (`pgx`) | `usecase/`, `domain/` |
   | `adapter/notifier` | e-mail de orçamento (no-op ou Resend) | `usecase/`, `domain/` |
 
-  A composição acontece em [`cmd/api/wiring.go`](cmd/api/wiring.go). O teste [`architecture_test.go`](internal/features/service-order/architecture_test.go) resolve o grafo de imports e falha se `domain` ou `usecase` alcançarem `net/http`, `encoding/json`, `pgx`, um adaptador ou outra feature. Como roda no `go test ./...`, a CI barra qualquer regressão. A refatoração não mudou nenhum contrato HTTP: as 50 requisições da collection Postman devolveram os mesmos status e corpos antes e depois ([spec](specs/service-order-architecture-refactor/), [mapa de dependências antes/depois](docs/architecture-dependency-map.md)).
+  A composição acontece em [`cmd/api/wiring.go`](cmd/api/wiring.go). O teste [`architecture_test.go`](internal/features/service-order/architecture_test.go) resolve o grafo de imports e falha se `domain` ou `usecase` alcançarem `net/http`, `encoding/json`, `pgx`, um adaptador ou outra feature. Como roda no `go test ./...`, a CI barra qualquer regressão. A refatoração não mudou nenhum contrato HTTP: as 50 requisições da collection Postman devolveram os mesmos status e corpos antes e depois ([spec](specs/service-order-architecture-refactor/), [mapa de dependências antes/depois](docs/architecture/architecture-dependency-map.md)).
 
 - **Clean Code** em todo o código: nomes de domínio em inglês, um `doc.go` por pacote explicando sua responsabilidade, portas pequenas e específicas (as 17 portas do `service-order` substituíram uma interface de 20 métodos) e um único ponto de tradução de erros para HTTP por feature.
 - **Desacoplamento entre features**: nenhuma feature importa outra (verificado no código). Quando uma precisa da outra, como na criação de veículo, que valida se o cliente existe e está ativo, o *composition root* injeta um adaptador (inversão de dependência).
@@ -421,9 +421,9 @@ make start
 O Docker iniciará os serviços nesta ordem:
 1. **`db`** (PostgreSQL 16): o banco, vazio na primeira subida — ele **não** cria o schema sozinho.
 2. **`migrate`** (golang-migrate, executa e termina): aplica as [migrations](#migrações-do-banco-de-dados) pendentes de `migrations/` assim que o banco está saudável. Se falhar, `docker compose up` termina com erro e a API **não** sobe.
-3. **`seed`** (executa e termina): aplica os dados de exemplo de `docs/seed.sql` depois das migrations, a cada `up` (é idempotente). Uma falha no seed não impede a API de subir.
+3. **`seed`** (executa e termina): aplica os dados de exemplo de `docs/data-model/seed.sql` depois das migrations, a cada `up` (é idempotente). Uma falha no seed não impede a API de subir.
 4. **`api`** (Go 1.26): inicializa a API na porta `8080` depois que o banco está saudável e as migrations terminam com sucesso; fica `healthy` quando `GET /health` responde.
-5. **`swagger-ui`** (`v5.33.1`): Interface interativa com a documentação OpenAPI 3.0 ([docs/openapi.yaml](docs/openapi.yaml)) na porta `8082`.
+5. **`swagger-ui`** (`v5.33.1`): Interface interativa com a documentação OpenAPI 3.0 ([docs/api/openapi.yaml](docs/api/openapi.yaml)) na porta `8082`.
 6. **`adminer`** (`6.1.1`): Interface web para navegação e consultas no PostgreSQL na porta `8081`, depois que o banco está saudável.
 7. **`n8n`** (`2.43.8`): ferramenta externa de atualização de status da OS na porta `5678`, iniciada depois da API; importa e publica o workflow de [tools/n8n/](tools/n8n/README.md) a cada subida.
 
@@ -509,7 +509,7 @@ O script usa por padrão a porta `API_PORT` do `.env` e os IDs fixos do seed; to
 
 ## Credenciais de Teste e Dados Iniciais (Seed)
 
-No ambiente local (Docker Compose), o serviço `seed` aplica automaticamente, depois das migrations, os dados de exemplo ([docs/seed.sql](docs/seed.sql)) contendo clientes, veículos, produtos, serviços, ordens de serviço e usuários administrativos:
+No ambiente local (Docker Compose), o serviço `seed` aplica automaticamente, depois das migrations, os dados de exemplo ([docs/data-model/seed.sql](docs/data-model/seed.sql)) contendo clientes, veículos, produtos, serviços, ordens de serviço e usuários administrativos:
 
 | Usuário / E-mail | Senha | Perfil |
 | :--- | :--- | :--- |
@@ -525,7 +525,7 @@ No ambiente local (Docker Compose), o serviço `seed` aplica automaticamente, de
 O schema é criado e evoluído **somente** por migrations versionadas em [`migrations/`](migrations/), aplicadas com o [golang-migrate](https://github.com/golang-migrate/migrate) `v4.20.1` a partir da imagem Docker oficial (nada a instalar além do Docker). A mesma cadeia de migrations roda no Compose, na CI e no Job do Kubernetes. Spec: [specs/database-migrations/](specs/database-migrations/).
 
 - `0001_init` é a **baseline**: o schema exato da Fase 1. Ela se recusa a rodar num banco que já tem tabelas (veja [Adotar um banco existente](#adotar-um-banco-existente-fase-1)).
-- [`docs/schema.sql`](docs/schema.sql) continua sendo a **referência legível** do schema completo, mas nenhum ambiente o executa mais. A CI confere que as migrations produzem exatamente esse schema.
+- [`docs/data-model/schema.sql`](docs/data-model/schema.sql) continua sendo a **referência legível** do schema completo, mas nenhum ambiente o executa mais. A CI confere que as migrations produzem exatamente esse schema.
 - Todos os comandos abaixo também existem como [`scripts/migrate.sh`](scripts/migrate.sh) (`up`, `version`, `create`, `down`, `baseline`, `verify`), que funciona contra qualquer `DATABASE_URL`.
 
 ### Criar uma migration
@@ -535,7 +535,7 @@ make migrate-create name=add_vehicle_color   # cria migrations/NNNN_add_vehicle_
 ```
 
 1. Escreva o `.up.sql` e o `.down.sql` (o down desfaz exatamente o up).
-2. Atualize `docs/schema.sql` **no mesmo commit** para o schema resultante.
+2. Atualize `docs/data-model/schema.sql` **no mesmo commit** para o schema resultante.
 3. Rode `make migrate-verify` (o mesmo teste do job `migrations` da CI).
 
 Regras: nunca edite uma migration que já foi aplicada em algum lugar (crie outra); não use `BEGIN`/`COMMIT` nem comandos que não rodam em transação (ex.: `CREATE INDEX CONCURRENTLY`). Cada migration roda inteira numa transação, e é isso que garante que uma falha não deixa nada pela metade.
@@ -565,7 +565,7 @@ O `baseline`:
 2. compara o schema do banco (`pg_dump --schema-only`) com o schema de **cada** versão das migrations, montada num Postgres descartável;
 3. só registra a versão se o schema bater **exatamente** com uma delas. Nenhum `CREATE` é executado de novo e nenhum dado é tocado.
 
-Se não bater com nenhuma versão, ele mostra as diferenças e não registra nada. Um caso conhecido é um volume criado antes de 26/08/2026, com os status da OS ainda em português. Nesse caso, ajuste o banco com os `ALTER TYPE ... RENAME VALUE` documentados em `docs/schema.sql` (seção de enums) e rode o `baseline` de novo. Para um banco onde nada disso importa, recriar do zero também resolve: `make reset` (**apaga os dados**).
+Se não bater com nenhuma versão, ele mostra as diferenças e não registra nada. Um caso conhecido é um volume criado antes de 26/08/2026, com os status da OS ainda em português. Nesse caso, ajuste o banco com os `ALTER TYPE ... RENAME VALUE` documentados em `docs/data-model/schema.sql` (seção de enums) e rode o `baseline` de novo. Para um banco onde nada disso importa, recriar do zero também resolve: `make reset` (**apaga os dados**).
 
 ### Quando uma migration falha
 
@@ -590,7 +590,7 @@ O `down` apaga as tabelas e os dados que a migration criou. Por isso ele exige a
 make migrate-verify   # ~1 min; usa só containers descartáveis, nunca o seu banco
 ```
 
-Confere: banco vazio migrado ≡ `docs/schema.sql`; segunda execução sem mudança; `down` de tudo e `up` de novo; adoção de um banco da Fase 1 com dados preservados; recusa de um banco que não bate com nenhuma versão; e falha controlada com recuperação. É o que roda no job `migrations` da CI.
+Confere: banco vazio migrado ≡ `docs/data-model/schema.sql`; segunda execução sem mudança; `down` de tudo e `up` de novo; adoção de um banco da Fase 1 com dados preservados; recusa de um banco que não bate com nenhuma versão; e falha controlada com recuperação. É o que roda no job `migrations` da CI.
 
 ### Bootstrap do usuário administrador
 
@@ -635,7 +635,7 @@ Pré-requisitos: Docker, Terraform ≥ 1.16 e `kubectl`. Em host com cgroup v1, 
 
 ## Documentação dos Endpoints da API
 
-A API possui **49 rotas registradas**, todas com 100% de paridade no OpenAPI 3.0 ([docs/openapi.yaml](docs/openapi.yaml)).
+A API possui **49 rotas registradas**, todas com 100% de paridade no OpenAPI 3.0 ([docs/api/openapi.yaml](docs/api/openapi.yaml)).
 
 ### Modelos de Autenticação:
 - **`JWT (Bearer)`**: Requer cabeçalho `Authorization: Bearer <token>` obtido através do login administrativo.
@@ -730,8 +730,8 @@ A API possui **49 rotas registradas**, todas com 100% de paridade no OpenAPI 3.0
 O projeto disponibiliza coleções completas e pré-configuradas para todas as 49 rotas, com encadeamento automático de variáveis:
 
 1. **Bruno (Recomendado)**: Localizado na pasta [`bruno/`](bruno). Abra o diretório diretamente no aplicativo Bruno. Selecione o ambiente `Local`.
-2. **Postman**: Importe o arquivo [`docs/postman-collection.json`](docs/postman-collection.json).
-3. **Insomnia**: Importe o arquivo [`docs/insomnia-collection.json`](docs/insomnia-collection.json).
+2. **Postman**: Importe o arquivo [`docs/api/postman-collection.json`](docs/api/postman-collection.json).
+3. **Insomnia**: Importe o arquivo [`docs/api/insomnia-collection.json`](docs/api/insomnia-collection.json).
 
 ### Fluxo de Execução Encadeado (sem copiar e colar IDs):
 1. Execute **`Auth -> Login`**: o script armazena o JWT na variável `token`.

@@ -47,7 +47,7 @@ feature holding a monetary value uses Go's `float64` for it —
 `calculateTotal` summing quote items being the clearest case — can accumulate rounding
 error that a currency value must never have.
 
-**Important finding that simplifies this feature's scope**: `docs/schema.sql` already
+**Important finding that simplifies this feature's scope**: `docs/data-model/schema.sql` already
 stores every money column as `NUMERIC(12, 2)` (`products.unit_price`, `services.price`,
 `quotes.total_amount`, `quote_products.applied_unit_price`/`applied_total_price`,
 `quote_services.applied_price`/`applied_total_price`) — exact, not floating point. **The
@@ -123,7 +123,7 @@ In scope:
   cents, and float tolerances such as `assert.InDelta` replaced by exact equality).
 
 Out of scope:
-- Any schema change (§1) — `docs/schema.sql`/`docs/entities.md`'s `NUMERIC(12,2)` columns
+- Any schema change (§1) — `docs/data-model/schema.sql`/`docs/data-model/entities.md`'s `NUMERIC(12,2)` columns
   are correct already.
 - Any change to the JSON field names or the numeric *values* returned by any endpoint (§3
   item 4) — this is purely an internal precision fix.
@@ -153,7 +153,7 @@ Out of scope:
 6. `go build ./...`, `go vet ./...`, `go test ./...` pass.
 7. No JSON response field is renamed, removed, or reshaped by this feature (verified by
    running the existing integration test suite, which asserts exact response bodies in
-   several places, and by a manual `docs/openapi.yaml` diff showing no schema change beyond
+   several places, and by a manual `docs/api/openapi.yaml` diff showing no schema change beyond
    internal type — the YAML's type was already `number`, unchanged).
 8. **New 2026-10-20.** A `price`/`unitPrice` with more than two decimal places, or above
    `9999999999.99`, is answered `400 VALIDATION_ERROR` with a detail on that field (BR7/BR8)

@@ -138,7 +138,7 @@ a slightly larger `lookups`/`repository` interface — see §3.2):
   8. `repository.SaveQuote(ctx, order, items, total)` — transactional upsert (§3.3).
 - `GetQuote(ctx, serviceOrderID uuid.UUID) (*Quote, error)`: `findServiceOrderByID` (404 if
   missing) then `FindQuoteByServiceOrderID` — `ErrQuoteNotFound` if diagnosis/composition
-  hasn't happened yet (a real, expected state per `docs/seed.sql`'s order 4 example, not an
+  hasn't happened yet (a real, expected state per `docs/data-model/seed.sql`'s order 4 example, not an
   error condition the client did something wrong to reach — mapped to 404 all the same,
   consistent with "the resource you asked for doesn't exist yet").
 
@@ -252,7 +252,7 @@ silently resolve the open "should service-order-opening require auth" decision n
 
 ## 2. Domain model additions
 
-### 2.1 `quote_products` / `quote_services` (`docs/entities.md`, `docs/schema.sql`)
+### 2.1 `quote_products` / `quote_services` (`docs/data-model/entities.md`, `docs/data-model/schema.sql`)
 
 Add `applied_description` (snapshot, mirrors `applied_unit_price`/`applied_price`) to
 both; add `quantity` to `quote_services` (did not exist — only `quote_products` had it).
@@ -279,7 +279,7 @@ ALTER TABLE quote_services ALTER COLUMN applied_total_price DROP DEFAULT;
 
 (`DEFAULT` + `DROP DEFAULT` is only meaningful for an `ALTER TABLE` against a database
 that already has rows — this project's schema is only ever applied to a fresh volume
-(`CLAUDE.md` §14), so in `docs/schema.sql` itself these columns are added directly as
+(`CLAUDE.md` §14), so in `docs/data-model/schema.sql` itself these columns are added directly as
 `NOT NULL` in the `CREATE TABLE` statements, no `DEFAULT`/backfill needed. The `ALTER
 TABLE` form above is shown for clarity of exactly what changed; the actual edit is to the
 `CREATE TABLE quote_products`/`quote_services` blocks in place.)
@@ -295,19 +295,19 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 ```
 
-Again, since the schema is only ever applied fresh, the actual edit in `docs/schema.sql`
+Again, since the schema is only ever applied fresh, the actual edit in `docs/data-model/schema.sql`
 is to the original `CREATE TYPE history_event AS ENUM (...)` literal, adding the two new
 values there directly — the `ALTER TYPE` form is Postgres's incremental-migration syntax,
 not what this greenfield schema file uses.
 
-### 2.3 `docs/entities.md`
+### 2.3 `docs/data-model/entities.md`
 
 - `Quote` section: item shape gains `description`/`totalValue` per item (already had
   `quantity`/unit price implicitly via `products`/`services` arrays — clarify the array
   entries carry these four fields now, not just id+price).
 - `ServiceOrderHistory.event` enum values gain `diagnosis_started`, `quote_composed`.
 
-### 2.4 `docs/seed.sql`
+### 2.4 `docs/data-model/seed.sql`
 
 Existing `quote_products`/`quote_services` inserts (order 1, 2, 3, 5) need
 `applied_description`/`applied_total_price` (and `quantity` for `quote_services`) added —

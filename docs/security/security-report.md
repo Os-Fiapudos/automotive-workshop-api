@@ -1,7 +1,7 @@
 # Vulnerability and Quality Report — automotive-workshop-api
 
 Deliverable of the "Verifiable Quality & Security" feature
-([specs/quality-and-security/](../specs/quality-and-security/)), covering RNF06 (minimum
+([specs/quality-and-security/](../../specs/quality-and-security/)), covering RNF06 (minimum
 coverage), RNF08 (logs without sensitive data), and RNF09 (SAST and dependency analysis).
 
 ## 1. Scope and analyzed version
@@ -43,8 +43,8 @@ the one that reflects the deployed artifact, since `Dockerfile` builds on
 # 1. Database (integration tests and coverage require it; the seed is mandatory,
 #    not optional — without it the authentication tests fail and cascade)
 docker compose up -d db
-docker compose cp docs/schema.sql db:/tmp/schema.sql
-docker compose cp docs/seed.sql   db:/tmp/seed.sql
+docker compose cp docs/data-model/schema.sql db:/tmp/schema.sql
+docker compose cp docs/data-model/seed.sql   db:/tmp/seed.sql
 docker compose exec db psql -U workshop -d automotive_workshop -f /tmp/schema.sql
 docker compose exec db psql -U workshop -d automotive_workshop -f /tmp/seed.sql
 
@@ -63,7 +63,7 @@ GOTOOLCHAIN=go1.22.12 go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
 ```
 
 The same commands run in CI on every push and pull request
-([.github/workflows/ci.yml](../.github/workflows/ci.yml), jobs `coverage` and `security`),
+([.github/workflows/ci.yml](../../.github/workflows/ci.yml), jobs `coverage` and `security`),
 publishing `coverage/` and `security/` as build artifacts.
 
 ## 4. Coverage results (RNF06)
@@ -126,7 +126,7 @@ findings follows the `gosec` classification.
 | DEP-02 | Medium | `golang.org/x/text@v0.22.0` | GO-2026-5970 — infinite loop on invalid input | **Fixed** — see §6.1 |
 | STD-01 | High | Go standard library 1.22.12 | 26 reachable standard-library vulnerabilities, all fixed in Go 1.23–1.25 | **Fixed** — see §6.1 |
 | CFG-01 | Medium | `docker-compose.yml`, `.env.example` | `sslmode=disable` on the database connection | **Not fixed** — residual risk R3 |
-| CFG-02 | Low | `docs/openapi.yaml`, integration tests, compose defaults | Development credentials present in versioned files | **Accepted** — residual risk R4 |
+| CFG-02 | Low | `docs/api/openapi.yaml`, integration tests, compose defaults | Development credentials present in versioned files | **Accepted** — residual risk R4 |
 | ARCH-01 | Medium | `cmd/api/main.go` | Customer and service-order-creation routes are unauthenticated; no role-based authorization anywhere | **Not fixed** — residual risks R5, R6 |
 
 ### SAST-01 — Integer overflow in placeholder construction (High, CWE-190)
@@ -239,12 +239,12 @@ the API and PostgreSQL.
 
 ### CFG-02 — Development credentials in versioned files (Low, accepted)
 
-`admin123` appears in `docs/openapi.yaml` (as an example payload) and in the integration
+`admin123` appears in `docs/api/openapi.yaml` (as an example payload) and in the integration
 tests; `workshop:workshop` appears in the compose defaults and `.env.example`.
 
 - **Impact**: none against a deployed system as long as these values exist nowhere but local
   development. They are documented fixtures, not secrets — the integration tests need
-  deterministic credentials, and `docs/seed.sql` creates that user explicitly for local use.
+  deterministic credentials, and `docs/data-model/seed.sql` creates that user explicitly for local use.
 - **Recommendation**: never reuse these values in a deployed environment; keep real secrets
   in `.env`, which is git-ignored.
 
@@ -318,7 +318,7 @@ job will go red — correctly, since the binary being built does carry the unpat
 | R4 | Development credentials versioned (CFG-02) | Documented dev-only fixtures; tests need deterministic credentials | Account takeover if the same values are ever reused outside local development |
 | R5 | Customer and order-creation routes unauthenticated (ARCH-01) | Open decision, `CLAUDE.md` §17.2 | Personal data readable and writable without authentication |
 | R6 | No role-based authorization (ARCH-01) | Not specified for the MVP, `CLAUDE.md` §13 | Any valid token performs any administrative operation |
-| R7 | No migration tool | Out of scope; `CLAUDE.md` §14 records it as undefined | `docs/schema.sql` is entirely `CREATE TABLE IF NOT EXISTS`, so it cannot alter an existing database. Observed in practice during this analysis: a local volume missing `service_order_tracking_tokens` and the `quotes.version` / `sent_at` / `sent_version` columns produced 52 integration-test failures. CI is unaffected (fresh database per run); shared environments would silently drift |
+| R7 | No migration tool | Out of scope; `CLAUDE.md` §14 records it as undefined | `docs/data-model/schema.sql` is entirely `CREATE TABLE IF NOT EXISTS`, so it cannot alter an existing database. Observed in practice during this analysis: a local volume missing `service_order_tracking_tokens` and the `quotes.version` / `sent_at` / `sent_version` columns produced 52 integration-test failures. CI is unaffected (fresh database per run); shared environments would silently drift |
 | R8 | Two competing error envelopes (`httpx` vs `apierror`) | Open decision, `CLAUDE.md` §17.1 | Inconsistent error contract across features. No data exposure — both envelopes were verified to emit generic messages |
 
 **Recommended order of action**: R1 and R2 were the top two and are now resolved — raising

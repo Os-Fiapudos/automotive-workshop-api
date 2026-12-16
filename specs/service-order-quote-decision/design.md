@@ -116,7 +116,7 @@ undo or block a send that has already durably happened.
 
 ### 1.5 Persistence
 
-`quotes` gains three columns (`docs/schema.sql`):
+`quotes` gains three columns (`docs/data-model/schema.sql`):
 
 ```sql
 version      INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
@@ -231,11 +231,11 @@ be the exact cross-feature coupling `CLAUDE.md` §9.2 forbids for a single strin
 
 ## 2. Documentation updates
 
-- `docs/entities.md`: `ServiceOrder.status`'s note and the `ServiceOrderStatus` enum gain
+- `docs/data-model/entities.md`: `ServiceOrder.status`'s note and the `ServiceOrderStatus` enum gain
   `CANCELED`; `Quote` gains `version`/`sentAt`/`sentVersion`; `ServiceOrderHistory.event`'s
   enum description gains `quote_sent` and attributes `approval`/`cancellation` to this
   feature.
-- `docs/seed.sql`: every quote whose order already reached `AWAITING_APPROVAL` or beyond
+- `docs/data-model/seed.sql`: every quote whose order already reached `AWAITING_APPROVAL` or beyond
   gets a `sent_at`/`sent_version` consistent with that (it could only have gotten there by
   being sent); the one quote seeded against a still-`RECEIVED` order is left unsent.
 

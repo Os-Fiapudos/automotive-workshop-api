@@ -1,6 +1,6 @@
 -- =============================================================================
 -- PostgreSQL schema — automotive-workshop-api
--- Generated from docs/entities.md
+-- Generated from docs/data-model/entities.md
 --
 -- Conventions:
 --   - snake_case for tables/columns.
@@ -50,7 +50,7 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 -- 'EM_DIAGNOSTICO', 'AGUARDANDO_APROVACAO', 'EM_EXECUCAO', 'FINALIZADA', 'ENTREGUE',
 -- 'CANCELADA') as the single deliberate exception to the "everything in English"
 -- convention; the exception was dropped so the whole domain speaks one language
--- (see docs/entities.md).
+-- (see docs/data-model/entities.md).
 -- A database created before that date still holds the old labels, so it matches
 -- no migration version and `scripts/migrate.sh baseline` refuses to adopt it.
 -- Back it up and migrate it in place first with:

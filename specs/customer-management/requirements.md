@@ -7,7 +7,7 @@ Feature folder: `internal/features/customer/`
 
 This is the first business feature implemented in `automotive-workshop-api`. Today the
 repository only has a `/health` endpoint and the domain/schema documentation in `docs/`
-(see `docs/entities.md`, `docs/schema.sql`). No feature, persistence layer, or dependency
+(see `docs/data-model/entities.md`, `docs/data-model/schema.sql`). No feature, persistence layer, or dependency
 has been implemented yet.
 
 ## 2. User story
@@ -31,7 +31,7 @@ has been implemented yet.
 4. The document is unique across all customers, active or inactive. Attempting to create or
    update a customer with a document that already belongs to another customer must fail.
 4.1. The e-mail, when provided, is also unique across all customers. This is a **pre-existing**
-   database invariant (`ux_customers_email` in `docs/schema.sql`, present since the initial
+   database invariant (`ux_customers_email` in `docs/data-model/schema.sql`, present since the initial
    project skeleton, predating this feature) that this feature's write paths (create, update)
    must respect — a duplicate e-mail must be rejected, with an error distinct from a duplicate
    document, not silently reported as "document already belongs to another customer." E-mail
@@ -86,8 +86,8 @@ DELETE /api/v1/customers/{id}   (logical deactivation, not physical delete)
 > project's domain language for every identifier except the already-existing
 > `ServiceOrder.status` enum, which is a single, explicitly documented exception. To avoid
 > silently introducing a second Portuguese enum/route family, this feature uses the English
-> equivalents (`customers`, `ACTIVE`/`INACTIVE`, etc.) consistently with `docs/entities.md`
-& `docs/schema.sql`. This is a deliberate, documented deviation from the literal task
+> equivalents (`customers`, `ACTIVE`/`INACTIVE`, etc.) consistently with `docs/data-model/entities.md`
+& `docs/data-model/schema.sql`. This is a deliberate, documented deviation from the literal task
 > wording, not an invented requirement.
 
 ## 6. Acceptance criteria

@@ -5,11 +5,11 @@ implements. Check items off as they land; do not start a task before the ones it
 
 ## Domain & schema sync (design.md §2, §3.1)
 
-- [x] 1. Update `docs/entities.md` — add `documentType` and `status` fields to `Customer`,
+- [x] 1. Update `docs/data-model/entities.md` — add `documentType` and `status` fields to `Customer`,
       add `CustomerStatus`/`CustomerDocumentType` enum tables.
-- [x] 2. Update `docs/schema.sql` — add `customer_document_type`/`customer_status` enums and
+- [x] 2. Update `docs/data-model/schema.sql` — add `customer_document_type`/`customer_status` enums and
       the two new `customers` columns (see design.md §3.1 for the exact DDL).
-- [x] 3. Update `docs/seed.sql` — `customers` insert now supplies `document_type`/`status`
+- [x] 3. Update `docs/data-model/seed.sql` — `customers` insert now supplies `document_type`/`status`
       and stores normalized, check-digit-valid CPF/CNPJ values.
 
 ## Dependencies (design.md §1.4, requirements.md §8)
@@ -59,7 +59,7 @@ implements. Check items off as they land; do not start a task before the ones it
 
 ## Documentation
 
-- [x] 18. `docs/openapi.yaml` — document all six endpoints, schemas, pagination, error
+- [x] 18. `docs/api/openapi.yaml` — document all six endpoints, schemas, pagination, error
       envelope, examples (design.md §4).
 - [x] 19. Update `README.md` — run instructions now require `DATABASE_URL`, plus new Stack/
       API/Tests sections and an updated project-structure diagram.

@@ -8,7 +8,7 @@
 #   SMOKE_EXPECT_ORDER_ID=<id> scripts/smoke.sh    after a restart, to check the
 #                                                  order created before it survived
 #
-# Defaults target `docker compose up -d` with docs/seed.sql applied: the seed's
+# Defaults target `docker compose up -d` with docs/data-model/seed.sql applied: the seed's
 # admin user and its customer/vehicle/service. Override any of them with the
 # SMOKE_* variables below. Each run opens one RECEIVED service order.
 # Needs only curl. Never prints the token or the password.

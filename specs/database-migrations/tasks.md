@@ -10,9 +10,9 @@ Jira FP-33. Each task names the `design.md` section it implements.
 
 ## 2. Migrations (`design.md` §2)
 
-- [x] `migrations/0001_init.up.sql` — guard + `docs/schema.sql` at `0e6f2ab`.
+- [x] `migrations/0001_init.up.sql` — guard + `docs/data-model/schema.sql` at `0e6f2ab`.
 - [x] `migrations/0001_init.down.sql` — reverse-order drops, no `CASCADE`, keep `pgcrypto`.
-- [x] `docs/schema.sql` header/enum comments — reference only, applied by migrations
+- [x] `docs/data-model/schema.sql` header/enum comments — reference only, applied by migrations
       (§3).
 
 ## 3. Tooling (`design.md` §4)
@@ -35,7 +35,7 @@ Jira FP-33. Each task names the `design.md` section it implements.
 
 ## 5. CI (`design.md` §8)
 
-- [x] `coverage` job applies migrations instead of `docs/schema.sql`.
+- [x] `coverage` job applies migrations instead of `docs/data-model/schema.sql`.
 - [x] New `migrations` job running `scripts/migrate.sh verify`.
 
 ## 6. Documentation (`design.md` §10)

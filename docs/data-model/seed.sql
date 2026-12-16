@@ -1,12 +1,12 @@
 -- =============================================================================
 -- Sample seed data — automotive-workshop-api
--- Prerequisite: docs/schema.sql already applied.
+-- Prerequisite: docs/data-model/schema.sql already applied.
 --
 -- Uses fixed IDs (prefix-readable UUIDs) to allow explicit FKs and safe
 -- re-execution via ON CONFLICT DO NOTHING (does not duplicate on re-run).
 --
 -- Run with:
---   docker compose exec -T db psql -U workshop -d automotive_workshop -f - < docs/seed.sql
+--   docker compose exec -T db psql -U workshop -d automotive_workshop -f - < docs/data-model/seed.sql
 --   (or, with the file mounted in the container: psql -f /docker-entrypoint-initdb.d/... )
 -- =============================================================================
 
@@ -73,7 +73,7 @@ ON CONFLICT (id) DO NOTHING;
 -- ==== Service Orders ====
 -- Covering the main statuses of the lifecycle.
 -- NOTE: status values were renamed from Portuguese to English on 2026-08-26
--- (RECEBIDA -> RECEIVED, etc.) — see the migration note in docs/schema.sql if
+-- (RECEBIDA -> RECEIVED, etc.) — see the migration note in docs/data-model/schema.sql if
 -- you are re-applying this file to a volume created before that date.
 
 INSERT INTO service_orders (id, customer_id, vehicle_id, opened_at, status, notes) VALUES

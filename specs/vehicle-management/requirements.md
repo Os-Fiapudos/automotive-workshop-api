@@ -10,8 +10,8 @@ endpoints `/api/v1/veiculos`, module sketch `Modules/Atendimento/Veiculos/{Cadas
 Consultar,Atualizar,Inativar}`). Two implemented features already exist in this codebase —
 `auth` and `customer` (`specs/customer-management/`) — and Vehicle Management resembles
 Customer Management closely: a registry entity, owned by (linked to) a Customer, with
-create/retrieve/update/logical-deactivate use cases. `docs/entities.md` and
-`docs/schema.sql` already document/define the `Vehicle` entity and the `vehicles` table
+create/retrieve/update/logical-deactivate use cases. `docs/data-model/entities.md` and
+`docs/data-model/schema.sql` already document/define the `Vehicle` entity and the `vehicles` table
 (`id`, `code`, `license_plate`, `brand`, `model`, `year`, `color`, `customer_id`,
 `created_at`, `updated_at`) — no `status` column exists yet, and no Go feature implements it
 (`specs/architecture.md` §6, "Other entities... schema exists but still has no Go
@@ -54,7 +54,7 @@ ambiguity, ask before implementing") rather than assumed:
 3. **License plate format.** RNF03 requires plate validation without naming a standard.
    Brazil has two plate formats in circulation — legacy (`AAA-9999`) and Mercosul
    (`AAA9A99`, mandatory since 2018; legacy plates remain valid until replaced), the latter
-   already used throughout `docs/seed.sql`'s existing vehicle rows (e.g. `ABC1D23`).
+   already used throughout `docs/data-model/seed.sql`'s existing vehicle rows (e.g. `ABC1D23`).
    **Confirmed decision: accept both**, mirroring the CPF/CNPJ dual-format precedent in
    `internal/shared/document`.
 4. **Manufacturing year range.** Business rules require a "valid format and range" without
@@ -94,12 +94,12 @@ In scope for this feature:
   customer), partially update (brand/model/year/color), and logically deactivate a vehicle.
 - License plate normalization and structural validation (legacy + Mercosul).
 - Plate uniqueness, enforced both by the application and by the existing database constraint
-  (`ux_vehicles_license_plate`, already in `docs/schema.sql`).
+  (`ux_vehicles_license_plate`, already in `docs/data-model/schema.sql`).
 - Validating, at creation, that the referenced customer exists and is `ACTIVE` — reusing the
   already-implemented `customer` feature's status, without importing its Go package directly
   (see `design.md` §1.3 for how).
-- Adding the `status` field to the `Vehicle` domain model, `docs/entities.md`, and
-  `docs/schema.sql` (does not exist yet — same treatment `customer-management` gave
+- Adding the `status` field to the `Vehicle` domain model, `docs/data-model/entities.md`, and
+  `docs/data-model/schema.sql` (does not exist yet — same treatment `customer-management` gave
   `Customer.status`/`documentType`).
 - REST contract for the seven endpoints below (JWT-protected — see RNF02 below), reusing the
   project's `apierror` envelope (see `design.md` §1.4 for why).

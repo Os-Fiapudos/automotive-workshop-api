@@ -65,7 +65,7 @@ All three `requireAuth`-protected, per `specs/auth/design.md` §7.
 
 ## 5. Entity: StockMovement
 
-`docs/entities.md`'s new `StockMovement` entity (`docs/schema.sql`'s `stock_movements`
+`docs/data-model/entities.md`'s new `StockMovement` entity (`docs/data-model/schema.sql`'s `stock_movements`
 table) is this feature's persisted shape, shared with `specs/product-management/`'s manual
 adjustments — see `design.md` §0 for why one shared table, not two.
 

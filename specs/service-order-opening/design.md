@@ -32,7 +32,7 @@ internal/features/service-order/
   `OpenedAt`, `Status`, `Notes`, `RequestedServiceIDs []uuid.UUID`, `CreatedAt`,
   `UpdatedAt`.
 - `Status` is a string type holding the enum values already fixed by
-  `docs/entities.md`/`docs/schema.sql` (`RECEIVED`, `IN_DIAGNOSIS`, ...; Portuguese
+  `docs/data-model/entities.md`/`docs/data-model/schema.sql` (`RECEIVED`, `IN_DIAGNOSIS`, ...; Portuguese
   when this spec was written, renamed to English on 2026-08-26) — this feature
   only ever produces `RECEIVED`; it does not implement any transition.
 - `NewServiceOrder(customerID, vehicleID uuid.UUID, notes string, requestedServiceIDs
@@ -94,9 +94,9 @@ internal/features/service-order/
   `CustomerID`) local to this package; they are **not** the `customer.Customer` /
   future `vehicle.Vehicle` domain types, precisely to avoid importing another feature's
   package. These queries read `customers.status`/`vehicles.status` directly, which is safe
-  because both are plain database columns documented in `docs/schema.sql`, not an internal
+  because both are plain database columns documented in `docs/data-model/schema.sql`, not an internal
   detail of another Go package.
-- `docs/schema.sql` changes (new `vehicles.status`, new `service_order_requested_services`
+- `docs/data-model/schema.sql` changes (new `vehicles.status`, new `service_order_requested_services`
   table) are applied the same way `customer-management` did its schema change: directly in
   `CREATE TABLE`, since no shared/production volume exists yet
   (`docker compose down -v && docker compose up -d` to pick it up locally).
@@ -128,7 +128,7 @@ internal/features/service-order/
 
 ### 2.1 `Vehicle.status` (new)
 
-`docs/entities.md`'s `Vehicle` entity has no status field. This feature adds it — required
+`docs/data-model/entities.md`'s `Vehicle` entity has no status field. This feature adds it — required
 by `requirements.md` §3 — mirroring exactly what `customer-management/design.md` §2.1 did
 for `Customer.status`:
 
@@ -138,7 +138,7 @@ for `Customer.status`:
 
 ### 2.2 `ServiceOrder.requestedServices` (new)
 
-`docs/entities.md`'s `ServiceOrder` entity lists `quote` but not the services initially
+`docs/data-model/entities.md`'s `ServiceOrder` entity lists `quote` but not the services initially
 requested. Add:
 
 | Field | Type | Description |
@@ -153,7 +153,7 @@ requested. Add:
 
 ## 3. Persistence design
 
-### 3.1 Schema changes (`docs/schema.sql`)
+### 3.1 Schema changes (`docs/data-model/schema.sql`)
 
 ```sql
 DO $$ BEGIN
@@ -178,9 +178,9 @@ CREATE INDEX IF NOT EXISTS ix_service_order_requested_services_service_id
     ON service_order_requested_services (service_id);
 ```
 
-`docs/seed.sql`'s existing `INSERT INTO vehicles` statements need the new `status` column
+`docs/data-model/seed.sql`'s existing `INSERT INTO vehicles` statements need the new `status` column
 (all `ACTIVE`, matching the customers they belong to — except possibly one to exercise the
-`INACTIVE` rejection path in integration tests, mirroring how `docs/seed.sql` already keeps
+`INACTIVE` rejection path in integration tests, mirroring how `docs/data-model/seed.sql` already keeps
 one `INACTIVE` customer, `a0000000-...0004`).
 
 ### 3.2 Repository interface
@@ -263,7 +263,7 @@ func (r *PostgresServiceOrderRepository) Create(ctx context.Context, order *Serv
 ```
 
 Any error at any step rolls back all three writes together (RNF07). `status` itself is
-never passed in on insert — the column's `DEFAULT 'RECEIVED'` (already in `docs/schema.sql`)
+never passed in on insert — the column's `DEFAULT 'RECEIVED'` (already in `docs/data-model/schema.sql`)
 is the single source of truth for the initial value, which is also why a `status` field in
 the request body has nothing to bind to even if present (§8 of `requirements.md`).
 
@@ -369,7 +369,7 @@ write, so it does not need to be inside the transaction).
 - **Integration tests** (`internal/handlers_test/service_order_test.go`):
   - Real `*http.ServeMux` + real `pgxpool.Pool` via `DATABASE_URL`, `t.Skip` if unset, same
     as `customer_test.go`.
-  - Full success flow using `docs/seed.sql` fixtures; each error case from §1.5's table;
+  - Full success flow using `docs/data-model/seed.sql` fixtures; each error case from §1.5's table;
     and the rollback case — `requestedServiceIds` is passed through to the transaction
     as-is, **without deduplication** (a deliberate choice, see §3.4): sending the same
     valid service id twice passes the pre-check (`findMissingServiceIDs`, both occurrences
@@ -471,7 +471,7 @@ for _, rp := range order.RequestedProducts {
 table is delivered as `migrations/0002_service_order_requested_products.up.sql` /
 `.down.sql` (`golang-migrate` naming from `specs/database-migrations/design.md` §2,
 numbered on top of that feature's `0001_init` baseline), and mirrored into
-`docs/schema.sql` in the same change (`specs/database-migrations/requirements.md` BR2). The
+`docs/data-model/schema.sql` in the same change (`specs/database-migrations/requirements.md` BR2). The
 `.up.sql` uses `IF NOT EXISTS`, so it can also be applied by hand with `psql -f` to an
 existing volume before the migration tooling lands.
 
@@ -541,7 +541,7 @@ matching the table above.
 
 ### 7.4a Documentation
 
-`docs/openapi.yaml`'s existing `POST /api/v1/service-orders` path (documented by
+`docs/api/openapi.yaml`'s existing `POST /api/v1/service-orders` path (documented by
 `specs/service-order-query/design.md` §4, which already updated this document's
 `info.description`) gains `requestedProducts` in the request schema and the
 `PRODUCT_NOT_FOUND` response in the existing error schema — the same place

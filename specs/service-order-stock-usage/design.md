@@ -15,7 +15,7 @@ No movement was ever persisted.
 
 Rather than let `service-order`'s new usage-deduction movements and `product`'s pre-existing
 (but never-persisted) manual-adjustment movements become two different "stock movement"
-concepts in the same domain, both write to one `stock_movements` table (`docs/schema.sql`),
+concepts in the same domain, both write to one `stock_movements` table (`docs/data-model/schema.sql`),
 distinguished by a nullable `service_order_id`. This also fixes `product`'s stub as a
 byproduct (§6 below) — a small, explicitly-scoped touch to `product/repository.go`'s
 `AdjustStock`, not a broader refactor of that feature.
@@ -253,8 +253,8 @@ no unrelated refactor.
 
 ## 8. Docs kept in sync (CLAUDE.md §10/§14)
 
-- `docs/entities.md`: new `StockMovement` entity + `StockMovementType` enum sections.
-- `docs/schema.sql`: `stock_movement_type` enum, `stock_movements` table, indexes.
+- `docs/data-model/entities.md`: new `StockMovement` entity + `StockMovementType` enum sections.
+- `docs/data-model/schema.sql`: `stock_movement_type` enum, `stock_movements` table, indexes.
 - `specs/architecture.md`: new addendum block appended.
 
 ## 9. Testing (requirements.md §7's last checklist item, RNF06)

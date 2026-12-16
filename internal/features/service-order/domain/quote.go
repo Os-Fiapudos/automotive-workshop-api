@@ -10,7 +10,7 @@ import (
 )
 
 // QuoteStatus is a Quote's decision status, in English like every other
-// domain enum — see docs/entities.md.
+// domain enum — see docs/data-model/entities.md.
 type QuoteStatus string
 
 const (

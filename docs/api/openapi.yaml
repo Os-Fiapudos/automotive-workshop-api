@@ -87,7 +87,7 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
             examples:
               admin:
-                summary: Seeded dev admin (docs/seed.sql)
+                summary: Seeded dev admin (docs/data-model/seed.sql)
                 value:
                   email: admin@workshop.local
                   password: admin123

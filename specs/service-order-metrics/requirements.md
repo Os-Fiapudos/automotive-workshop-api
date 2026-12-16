@@ -88,7 +88,7 @@ Requires `Authorization: Bearer <token>` (RNF02).
    []}` — never an error.
 7. The response documents `averageDurationMinutes` as minutes (design.md/OpenAPI).
 8. The route returns `401` without a valid bearer token.
-9. `docs/openapi.yaml` documents the endpoint, its filters, and response schema.
+9. `docs/api/openapi.yaml` documents the endpoint, its filters, and response schema.
 
 ## 7. Open questions / discoveries resolved before implementation
 
