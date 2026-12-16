@@ -23,7 +23,8 @@ Estado do repositório analisado: `main` em `edaa0ab` (2026-12-01).
 
 Legenda de situação: ✅ atende · 🟡 atende parcialmente · ❌ não atende.
 Dúvidas do PDF estão na seção 6 (identificadas como **D1**, **D2**, …) e **devem ser decididas antes
-da etapa do plano que as referencia** — D6, D7 (branches), D9 e D11 foram respondidas pelo código (seção 6.1); as demais não foram assumidas.
+da etapa do plano que as referencia** — D6, D7 (branches), D9 e D11 foram respondidas pelo código (seção 6.1);
+**as demais foram decididas pelo time em 2026-12-16 (seção 6.4, F3-01)**.
 
 ---
 
@@ -329,7 +330,10 @@ Estas dúvidas foram fechadas com evidência do repositório. As seções 3 e 4 
 
 ### 6.2 Em aberto — o código responde em parte
 
-O código fecha parte da pergunta; a última coluna é o que ainda precisa de decisão. Cada uma bloqueia as etapas indicadas na seção 4.
+> **Todas decididas em 2026-12-16 — ver seção 6.4.** A tabela abaixo fica como registro da análise
+> que embasou cada decisão.
+
+O código fecha parte da pergunta; a última coluna é o que ainda precisava de decisão. Cada uma bloqueia as etapas indicadas na seção 4.
 
 | ID | Dúvida | Por que importa | O que o código já responde | O que falta decidir |
 |---|---|---|---|---|
@@ -345,6 +349,8 @@ O código fecha parte da pergunta; a última coluna é o que ainda precisa de de
 
 ### 6.3 Em aberto — o código não responde
 
+> **Todas decididas em 2026-12-16 — ver seção 6.4.**
+
 Dependem de escolha da equipe, de custo/conta ou da expectativa dos avaliadores.
 
 | ID | Dúvida | Por que importa | Contexto do repositório (não decide) |
@@ -358,3 +364,31 @@ Dependem de escolha da equipe, de custo/conta ou da expectativa dos avaliadores.
 | **D16** | A notificação por e-mail deve virar serverless? A seção "Desafio" cita "notificações", mas os requisitos obrigatórios só pedem a function de autenticação. | Fora do plano até a decisão. | O e-mail é enviado de dentro da API, via Resend. |
 | **D17** | O "link para o Swagger/Postman" pode ser o arquivo no repositório, ou precisa de Swagger UI hospedado? E os repositórios sem API? | R22 aplicado a cada repositório. | Existem [docs/api/openapi.yaml](docs/api/openapi.yaml) e [docs/api/postman-collection.json](docs/api/postman-collection.json); o Swagger UI só roda no Compose local. |
 | **D18** | Dashboards e monitores como código (Terraform) ou configurados na UI? | Reprodutibilidade × esforço; afeta o Repo Infra K8s. | — |
+
+### 6.4 Decisões tomadas (F3-01, 2026-12-16)
+
+Decididas pelo time a partir das recomendações das seções 6.2 e 6.3. São **rascunhos**: viram RFC/ADR
+finais no F3-14. Os rascunhos estão em [`docs/architecture/rfcs/`](../architecture/rfcs/) e
+[`docs/architecture/adrs/`](../architecture/adrs/).
+
+| ID | Decisão | Consequências e riscos | Registro |
+|---|---|---|---|
+| **D1** | **AWS, via AWS Academy (Learner Lab).** EKS, RDS for PostgreSQL, Lambda e API Gateway (HTTP API). | Não há IAM próprio: cluster, node group e Lambda usam a `LabRole`, e não há OIDC no GitHub Actions. Os pipelines usam `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN` como secrets, que **expiram com a sessão (~4h) e precisam ser renovados à mão antes de cada deploy**. Isso tensiona o "deploy automático" do R05/R06c, então o risco precisa ser declarado na RFC e no vídeo. A sessão encerrada desliga os recursos, e o crédito é limitado. | RFC-001 |
+| **D2** | Token de cliente com `role=customer` (`sub` = id do cliente) **só em rotas novas** do cliente: `GET /api/v1/customer/me`, `GET /api/v1/customer/me/service-orders`, `GET .../service-orders/{id}` e aprovar/reprovar o orçamento da própria OS. O cliente só acessa o que é dele. **Todas as rotas atuais com JWT passam a exigir `role=admin`.** As rotas de acompanhamento com token por posse (RF12) **não mudam**. O login administrativo (e-mail/senha) continua. | Os caminhos exatos e os contratos das rotas novas são fechados na spec `specs/cpf-authentication/`. | ADR-001 |
+| **D2** (`/auth/me`) | `GET /api/v1/auth/me` com token de cliente → **403**. O cliente usa `GET /api/v1/customer/me`. | Introduz o primeiro 403 da API. A autorização por papel deixa de ser "a definir" (CLAUDE.md §8/§13 serão atualizados). | ADR-001 |
+| **D3** | A function aceita **CPF e CNPJ** (inclusive o alfanumérico), como a API. | Porta toda a validação de `internal/shared/document`. | RFC-003 |
+| **D4** | **A API valida o JWT** (`RequireAuth` + checagem de `role` por rota); o gateway só roteia. Continua **HS256** com o mesmo `JWT_SECRET` (secret store da AWS), compartilhado entre API e function. Tokens sem `role` ou com `role` desconhecido são recusados. | `token.Verify` passa a exigir o claim `role`, e os tokens admin emitidos antes do deploy deixam de valer (TTL de 1h, impacto baixo). | ADR-001, RFC-003 |
+| **D5** | Terraform do API Gateway no **Repo Infra K8s**. Ordem: infra-k8s → lambda → rotas do gateway (o ARN da function vem por variável/remote state). | | RFC-001 |
+| **D7** (ambientes) | **1 cluster EKS** com namespaces de homologação e produção, e **1 instância RDS** com dois databases e usuários separados. | Isolamento lógico, não físico: um incidente na instância atinge os dois ambientes. É aceito pelo custo do Academy. | RFC-001, RFC-002 |
+| **D8** | **New Relic** (free tier permanente) com instrumentação **OpenTelemetry** (`go.opentelemetry.io/otel` + `otelhttp`) exportando por OTLP. | Dependência nova no `go.mod`, alinhada aqui (CLAUDE.md §12). As versões são escolhidas na spec respeitando o Go 1.26. | RFC-004 |
+| **D10** | Contam como falha no processamento de OS: **respostas 5xx e 409 de negócio** (`INVALID_STATUS_TRANSITION`, `INSUFFICIENT_STOCK`, `EXECUTIONS_NOT_COMPLETED` etc.) nas rotas de OS, e a falha de envio do e-mail do orçamento. | O limiar do alerta (janela e contagem) é definido em `specs/observability/`. Os 409 tendem a gerar ruído; recalibrar se for o caso. | RFC-004 |
+| **D12** | **Sem migration nova.** O R19 justifica o modelo atual, o ajuste já feito (`0002_service_order_requested_products`) e os índices existentes. | | RFC-002 |
+| **D13** | Repositórios novos: `automotive-workshop-lambda-auth`, `automotive-workshop-infra-k8s` e `automotive-workshop-infra-db`. O atual continua como Repo App, com o histórico. A documentação transversal (R15–R19) fica em `docs/architecture/` do Repo App, e os outros READMEs apontam para lá. | | — |
+| **D14** | **Remover do Repo App** o `infra/` (vira a base do Repo Infra K8s), o job `deploy` efêmero, as fases `infra`/`destroy` do `scripts/deploy.sh`, os alvos `infra-*` do `Makefile` e a parte `infra/**` do `iac.yml`/`iac-validate.sh`. O `deploy.sh` mantém as fases de app (migration → bootstrap → rollout → smoke) para o deploy em nuvem. **O Compose local e o n8n ficam.** | | — |
+| **D15** | **HPA (2–8) + managed node group elástico** (min/max no Terraform). Sem Cluster Autoscaler/Karpenter, que exigem IRSA, incompatível com a `LabRole`. | Os nós não escalam sozinhos por pressão de pods; o limite fica documentado. | ADR-002 |
+| **D16** | O e-mail **continua na API** (Resend). A notificação serverless fica registrada como evolução futura. | | RFC-004 |
+| **D17** | A API passa a servir o Swagger UI + `openapi.yaml` em `/docs` (sem dependência Go), acessível pelo gateway. O Repo Lambda documenta o próprio endpoint; os repos de infra apontam para a API. | Rota pública nova, a ser listada junto das públicas em `cmd/api/main.go`. | — |
+| **D18** | Dashboard, alert policy/conditions e synthetic monitor do New Relic **como código** (provider `newrelic`) no **Repo Infra K8s**. | | RFC-004 |
+| **D19** | Function em **Go** (runtime `provided.al2023`, zip). Validação de CPF/CNPJ **copiada** de `internal/shared/document` com os mesmos casos de teste. | Sem garantia automática de sincronia: README e ADR registram que as duas cópias mudam juntas. | RFC-003 |
+| **D20** | Documento malformado/dígito inválido → **400**. Cliente inexistente **e** cliente `INACTIVE` → o mesmo **401 genérico** (não revela quem é cliente). TTL do token de cliente: **1h**. | | RFC-003 |
+| **D21** | Novo **`/ready`** com `pool.Ping` (timeout curto), usado pela readinessProbe e pelo synthetic monitor via gateway. O `/health` continua `ok` para a liveness. | Rota pública nova. | RFC-004 |
