@@ -8,7 +8,7 @@ com permissão de administrador na organização `Os-Fiapudos`.
 | Seção | Situação |
 |---|---|
 | 1. Repositórios | Feito. Os três novos foram criados como públicos, com `main` e `develop` |
-| 2. Proteção da `main` | Feito nos quatro, com os checks da tabela. Na API, as configurações que já existiam foram mantidas: commits assinados obrigatórios e **branch travada (`lock_branch`)**, ver a observação na seção 2 |
+| 2. Proteção da `main` | Feito nos quatro, com os checks da tabela. Na API, os commits assinados obrigatórios foram mantidos e a branch foi destravada (`lock_branch` desligado em 2026-12-24), ver a observação na seção 2 |
 | 3. Environments | Feito nos quatro. `producao` só aceita deploy de branch protegida |
 | 4. Variáveis | Feito: `CLOUD_DEPLOY_ENABLED=false`, `AWS_REGION`, `EKS_CLUSTER_NAME`, `NEW_RELIC_ENABLED=false`, `LAMBDA_AUTH_ENABLED`. **Falta:** as credenciais AWS da sessão (um comando, seção 4) e as chaves do New Relic, se forem usar |
 | 5. `soat-architecture` | Convite enviado nos quatro, com acesso de leitura. Fica pendente até ele aceitar |
@@ -67,15 +67,10 @@ Os checks só aparecem como opção depois de rodarem uma vez: faça o primeiro 
 Repita para `develop` (trocando `main` na URL) se o time quiser PR também nela.
 
 > **API:** o `PUT` acima substitui a proteção inteira. Na API, que já tinha commits assinados
-> obrigatórios e `lock_branch`, a proteção foi regravada repetindo essas configurações, e a
-> assinatura foi reativada com `POST .../protection/required_signatures`. Com `lock_branch`
-> ligado, a `main` da API é somente leitura: nenhum PR consegue entrar nela, inclusive o merge
-> `develop` → `main` que leva a Fase 3 para produção. Desligar quando o time decidir subir para
-> produção:
->
-> ```bash
-> # mesma chamada PUT da proteção atual, com "lock_branch": false
-> ```
+> obrigatórios, a proteção foi regravada repetindo essa configuração, e a assinatura foi
+> reativada com `POST .../protection/required_signatures`. A `main` da API também estava
+> travada (`lock_branch`), o que bloqueava o merge `develop` → `main` para produção. Ela foi
+> destravada em 2026-12-24, mantendo os checks, o review e a assinatura obrigatória.
 
 ## 3. Environments `homologacao` e `producao` (R06c)
 

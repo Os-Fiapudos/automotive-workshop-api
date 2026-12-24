@@ -143,7 +143,7 @@ Ambientes: `develop` → `homologacao` e `main` → `producao`, cada um com seu 
 ### Pendências
 
 Resolvidos em 2026-12-24 e fora da lista: a governança do GitHub (F1), o bucket de state (F3,
-agora criado pelo job `cluster`) e as variáveis de repositório (F5). Ver
+agora criado pelo job `cluster`) e as variáveis de repositório (F5). A `main` da API, que estava travada (`lock_branch`), foi destravada; o merge `develop` → `main` leva a Fase 3 para produção. Ver
 [governança dos repositórios](governanca-repositorios.md).
 
 | # | Pendência | Card | Quem | Recomendação |
@@ -158,7 +158,6 @@ agora criado pelo job `cluster`) e as variáveis de repositório (F5). Ver
 | F11 | Fazer o primeiro deploy e verificar homologação e produção | F3-16 | Time | `automotive-workshop-infra-k8s/scripts/first-deploy.sh`, depois de F2 e F10 |
 | F12 | Gravar o vídeo e entregar o PDF | F3-17 | Time | [Roteiro do vídeo](roteiro-video.md) e [rascunho do PDF](entrega.md): falta só o link do vídeo e os endpoints |
 | F13 | Mover cada card para Concluído quando a pendência dele fechar | Todos | Time | Os cards em "Em análise" vão para Concluído com o merge do PR #52; os de infraestrutura, depois do apply na AWS |
-| F14 | Destravar a `main` da API (`lock_branch`) e fazer o merge `develop` → `main` | F3-06, F3-16 | Time | Sem isso, produção não recebe a Fase 3: a `main` da API é somente leitura. Depois do merge, `scripts/first-deploy.sh api` faz o deploy de produção |
 
 ### Ordem do primeiro deploy
 
@@ -183,7 +182,6 @@ A criação de bancos e usuários roda duas vezes porque a tabela `customers` s�
 ## Pontos de atenção
 
 - **Credenciais do Learner Lab:** expiram em cerca de 4 h. Um deploy pela CI com credenciais vencidas falha na etapa de kubeconfig. Renovar o Environment antes de rodar.
-- **`main` da API travada:** a proteção tem `lock_branch` ligado (já estava assim antes da Fase 3). Nenhum PR entra na `main` até o time destravar (F14).
 - **`soat-architecture`:** o convite foi enviado nos quatro repositórios em 2026-12-24 e só vale depois que ele aceitar. Conferir antes de enviar o PDF.
 - **Desvios das specs, registrados nelas:**
   - As falhas HTTP são capturadas lendo o código de erro da resposta (`observe.go`), e não por uma mudança em cada handler.
