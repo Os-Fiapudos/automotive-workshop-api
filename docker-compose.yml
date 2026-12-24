@@ -81,6 +81,13 @@ services:
       EXTERNAL_STATUS_UPDATE_SECRET: ${EXTERNAL_STATUS_UPDATE_SECRET:?EXTERNAL_STATUS_UPDATE_SECRET is required - set it in .env}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      # Observability (specs/observability/): JSON logs; traces only when an OTLP endpoint
+      # is set (e.g. http://otel-collector:4318 with `--profile observability`).
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      OTEL_SERVICE_NAME: automotive-workshop-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
@@ -118,6 +125,17 @@ services:
       - ./tools/n8n/workflows:/workflows:ro
     depends_on:
       - api
+
+  # Local trace sink (specs/observability/ AC5): `docker compose --profile observability
+  # up -d` plus OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 in .env; the spans
+  # appear in `docker compose logs otel-collector`. Not started by default.
+  otel-collector:
+    image: otel/opentelemetry-collector:0.167.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    volumes:
+      - ./tools/otel/collector.yaml:/etc/otelcol/collector.yaml:ro
 
   swagger-ui:
     image: swaggerapi/swagger-ui:v5.33.1

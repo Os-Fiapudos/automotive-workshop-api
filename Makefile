@@ -46,12 +46,9 @@ help: ## Mostra esta ajuda
 	@echo '  make reset        — Recria banco do zero (apaga dados) + migrations + seed'
 	@echo '  make smoke        — Smoke test: health, login, abre e consulta uma OS'
 	@echo ''
-	@echo '=== Infraestrutura (Terraform, infra/) e Kubernetes (k8s/) ==='
-	@echo '  make infra-init / infra-plan / infra-apply — kind + metrics-server + Postgres (TF_VAR_postgres_password)'
-	@echo '  make infra-output   — Outputs (kubeconfig_path, postgres_database_url_template)'
-	@echo '  make infra-destroy INFRA_CONFIRM_DESTROY=yes — Derruba cluster e banco (só ambiente descartável)'
-	@echo '  make iac-validate   — Validação estática de infra/ e k8s/ (igual à CI)'
-	@echo '  make k8s-status / k8s-hpa-load / k8s-pod-recovery / k8s-db-persistence — Evidências (evidence/)'
+	@echo '=== Kubernetes (k8s/) — cluster e banco vêm dos repositórios de infra (D13/D14) ==='
+	@echo '  make iac-validate   — Validação estática de k8s/ (igual à CI)'
+	@echo '  make k8s-status / k8s-hpa-load / k8s-pod-recovery — Evidências (KUBECONFIG e NAMESPACE)'
 	@echo ''
 	@echo '=== Migrations do banco (golang-migrate) ==='
 	@echo '  make migrate-up       — Aplica as migrations pendentes'
@@ -62,9 +59,9 @@ help: ## Mostra esta ajuda
 	@echo '  make migrate-down MIGRATE_CONFIRM_DOWN=yes — Reverte 1 migration (só banco descartável)'
 	@echo '  make bootstrap-admin  — Cria o admin a partir de ADMIN_EMAIL/ADMIN_PASSWORD'
 	@echo ''
-	@echo '=== Deploy em Kubernetes — ambiente de demonstração (specs/ci-cd-pipeline/) ==='
-	@echo '  make deploy           — Terraform + migrations + bootstrap + rollout + smoke (IMAGE e segredos no ambiente)'
-	@echo '  make deploy-destroy DEPLOY_CONFIRM_DESTROY=yes — Derruba o cluster e o banco'
+	@echo '=== Deploy em Kubernetes (specs/cloud-deployment/) ==='
+	@echo '  make deploy           — migrations + bootstrap + rollout + smoke (DEPLOY_ENV, KUBE_CONTEXT ou EKS_CLUSTER_NAME, IMAGE)'
+	@echo '  make deploy-check     — Só valida e renderiza os manifestos do ambiente (sem cluster)'
 	@echo ''
 	@echo '=== Opção 2: Banco no Docker + API local ==='
 	@echo '  make start-db     — Sobe apenas o Postgres (docker)'
@@ -87,36 +84,12 @@ help: ## Mostra esta ajuda
 	@echo '  Adminer:   http://localhost:$(shell grep -E '^ADMINER_PORT=' $(ENV_FILE) 2>/dev/null | cut -d= -f2 || echo 8081)'
 	@echo ''
 
-# ─── Infraestrutura e Kubernetes (specs/infrastructure-provisioning/, specs/kubernetes-deployment/) ─
-# Terraform owns the kind cluster, metrics-server and Postgres; the API is deployed from
-# k8s/ (k8s/README.md). TF_VAR_postgres_password must be in the environment (or in the
-# git-ignored infra/terraform.tfvars).
-
-TERRAFORM := terraform -chdir=infra
-
-.PHONY: infra-init
-infra-init: ## Inicializa o Terraform (providers pinados)
-	$(TERRAFORM) init -input=false
-
-.PHONY: infra-plan
-infra-plan: ## Mostra o plano do Terraform (cluster kind, metrics-server, Postgres)
-	$(TERRAFORM) plan -input=false
-
-.PHONY: infra-apply
-infra-apply: ## Provisiona/atualiza cluster kind, metrics-server e Postgres
-	$(TERRAFORM) apply -input=false
-
-.PHONY: infra-output
-infra-output: ## Mostra os outputs (nenhum contém credencial)
-	$(TERRAFORM) output
-
-.PHONY: infra-destroy
-infra-destroy: ## Derruba cluster e banco — só ambiente descartável (INFRA_CONFIRM_DESTROY=yes)
-	@test "$(INFRA_CONFIRM_DESTROY)" = yes || { echo "Destrói o cluster e o banco. Rode: make infra-destroy INFRA_CONFIRM_DESTROY=yes"; exit 1; }
-	$(TERRAFORM) destroy -input=false
+# ─── Kubernetes (specs/kubernetes-deployment/, specs/cloud-deployment/) ─────────
+# The cluster, its namespaces and the database belong to automotive-workshop-infra-k8s and
+# automotive-workshop-infra-db (D13/D14); this repository only validates and deploys k8s/.
 
 .PHONY: iac-validate
-iac-validate: ## Validação estática de infra/ e k8s/ (terraform validate, kubeconform, regras)
+iac-validate: ## Validação estática de k8s/ (render do deploy, kubeconform, regras)
 	scripts/iac-validate.sh all
 
 .PHONY: k8s-status
@@ -130,10 +103,6 @@ k8s-hpa-load: ## Carga dentro do cluster e linha do tempo de réplicas do HPA
 .PHONY: k8s-pod-recovery
 k8s-pod-recovery: ## Apaga um pod da API e mede a reposição
 	scripts/k8s-evidence.sh pod-recovery
-
-.PHONY: k8s-db-persistence
-k8s-db-persistence: ## Recria o pod do Postgres e confirma que os dados persistem
-	scripts/k8s-evidence.sh db-persistence
 
 # ─── Setup ────────────────────────────────────────────────────────────────────
 
@@ -310,14 +279,13 @@ bootstrap-admin: ## Cria o usuário admin a partir de ADMIN_EMAIL/ADMIN_PASSWORD
 	$(COMPOSE) run --build --rm --no-deps -e ADMIN_EMAIL -e ADMIN_PASSWORD -e ADMIN_NAME api /bootstrap-admin
 
 # ─── Deploy em Kubernetes (specs/ci-cd-pipeline/) ─────────────────────────────
-# The same staged script the CI deploy job runs; locally it builds the demonstration
-# environment and leaves it up. Needs IMAGE and the credentials in the environment
-# (README, "Ambiente de demonstração").
+# The same staged script the CI deploy job runs. Needs DEPLOY_ENV, IMAGE, KUBE_CONTEXT (or
+# EKS_CLUSTER_NAME + AWS credentials) and the secrets (SECRETS_SOURCE) — see k8s/README.md.
 
 .PHONY: deploy
-deploy: ## Sobe/atualiza o ambiente de demonstração no Kubernetes (não destrói nada)
+deploy: ## Implanta no ambiente DEPLOY_ENV de um cluster existente (não destrói nada)
 	scripts/deploy.sh up
 
-.PHONY: deploy-destroy
-deploy-destroy: ## Derruba o ambiente de demonstração (exige DEPLOY_CONFIRM_DESTROY=yes)
-	@DEPLOY_CONFIRM_DESTROY='$(DEPLOY_CONFIRM_DESTROY)' scripts/deploy.sh destroy
+.PHONY: deploy-check
+deploy-check: ## Valida e renderiza os manifestos do ambiente DEPLOY_ENV, sem cluster
+	scripts/deploy.sh check

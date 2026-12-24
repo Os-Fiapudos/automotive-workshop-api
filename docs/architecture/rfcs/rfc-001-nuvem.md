@@ -2,7 +2,7 @@
 
 - **Status:** Rascunho
 - **Data:** 2026-12-16
-- **Dúvidas:** D1, D5, D7 (`PLANO_FASE_3.md` §6.4)
+- **Dúvidas:** D1, D5, D7 (`docs/project/fase-3/plano.md` §6.4)
 
 ## Contexto
 A Fase 3 exige API Gateway, function serverless, banco gerenciado e cluster Kubernetes em nuvem,

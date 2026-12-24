@@ -2,7 +2,7 @@
 
 - **Status:** Rascunho
 - **Data:** 2026-12-16
-- **Dúvidas:** D8, D10, D16, D18, D21 (`PLANO_FASE_3.md` §6.4)
+- **Dúvidas:** D8, D10, D16, D18, D21 (`docs/project/fase-3/plano.md` §6.4)
 
 ## Contexto
 R12–R14 pedem integração com Datadog ou New Relic, latência, CPU/memória, uptime, alerta de

@@ -3,7 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"strings"
 
 	"github.com/google/uuid"
@@ -54,6 +54,7 @@ type Quotes struct {
 	customers                  CustomerLookup
 	notifier                   QuoteNotifier
 	externalNotificationSecret string
+	signaling
 }
 
 // NewQuotes builds the quote use cases. A nil Notifier is replaced by one
@@ -85,6 +86,13 @@ func (discardNotifier) NotifyQuoteSent(context.Context, QuoteNotification) error
 // the same use case, so it chains onto NewQuotes at wiring time.
 func (quotes *Quotes) WithExternalNotificationSecret(secret string) *Quotes {
 	quotes.externalNotificationSecret = secret
+	return quotes
+}
+
+// WithSignals sets the observability port and the status timeline
+// (specs/observability/ BR9, BR10) and returns the same use case.
+func (quotes *Quotes) WithSignals(signals Signals, timeline StatusTimeline) *Quotes {
+	quotes.signaling = newSignaling(signals, timeline)
 	return quotes
 }
 
@@ -147,14 +155,17 @@ func (quotes *Quotes) SendQuote(ctx context.Context, serviceOrderID uuid.UUID) (
 		return nil, err
 	}
 
+	previousStatus := order.Status
 	if err := order.SendQuote(); err != nil {
 		return nil, err
 	}
 
+	enteredAt := quotes.enteredAt(ctx, order.ID, previousStatus)
 	sent, err := quotes.quotes.SendQuote(ctx, order, quote)
 	if err != nil {
 		return nil, err
 	}
+	quotes.statusChanged(ctx, order, previousStatus, enteredAt)
 
 	quotes.notifyQuoteSent(ctx, order, sent)
 
@@ -164,12 +175,13 @@ func (quotes *Quotes) SendQuote(ctx context.Context, serviceOrderID uuid.UUID) (
 // notifyQuoteSent is the best-effort notification step after a committed
 // send: no failure here (customer lookup or provider) may undo or alter the
 // send (specs/service-order-quote-decision/requirements.md §4 item 10). There
-// is no retry or outbox — a failure is only logged. The log carries the order
+// is no retry or outbox — a failure is only logged and signaled as an
+// integration failure (specs/observability/ BR10). The log carries the order
 // code and an outcome only, never the recipient, name, token or credentials.
 func (quotes *Quotes) notifyQuoteSent(ctx context.Context, order *domain.ServiceOrder, quote *domain.Quote) {
 	customer, err := quotes.customers.FindCustomerByID(ctx, order.CustomerID)
 	if err != nil {
-		log.Printf("quote notification: order %d: customer lookup failed", order.Code)
+		slog.WarnContext(ctx, "quote notification: customer lookup failed", "order_code", order.Code, "outcome", "customer_lookup_failed")
 		return
 	}
 
@@ -178,15 +190,20 @@ func (quotes *Quotes) notifyQuoteSent(ctx context.Context, order *domain.Service
 		notification.RecipientEmail = strings.TrimSpace(*customer.Email)
 	}
 	if notification.RecipientEmail == "" {
-		log.Printf("quote notification: order %d: skipped, customer has no e-mail", order.Code)
+		slog.InfoContext(ctx, "quote notification: skipped, customer has no e-mail", "order_code", order.Code, "outcome", "skipped")
 		return
 	}
 
 	if err := quotes.notifier.NotifyQuoteSent(ctx, notification); err != nil {
-		log.Printf("quote notification: order %d: send failed", order.Code)
+		slog.ErrorContext(ctx, "quote notification: send failed", "order_code", order.Code, "outcome", "send_failed")
+		quotes.emitter().IntegrationFailed(ctx, IntegrationFailureSignal{
+			Integration: IntegrationResend,
+			Reason:      "send_failed",
+			OrderCode:   order.Code,
+		})
 		return
 	}
-	log.Printf("quote notification: order %d: sent", order.Code)
+	slog.InfoContext(ctx, "quote notification: sent", "order_code", order.Code, "outcome", "sent")
 }
 
 // ApproveQuote records the customer's approval of the service order's quote,
@@ -233,6 +250,27 @@ func (quotes *Quotes) DecideQuoteExternal(ctx context.Context, serviceOrderID uu
 	return quotes.decideQuote(ctx, order, decision)
 }
 
+// DecideQuoteForCustomer records the decision of the customer authenticated by
+// the CPF/CNPJ token (specs/cpf-authentication/ BR11, BR13). An order that
+// belongs to another customer is reported as domain.ErrServiceOrderNotFound,
+// exactly like an order that does not exist, so its existence is never
+// revealed; the decision itself goes through the same decideQuote core as
+// every other channel.
+func (quotes *Quotes) DecideQuoteForCustomer(ctx context.Context, customerID, serviceOrderID uuid.UUID, decision domain.QuoteStatus) (*domain.ServiceOrder, *domain.Quote, error) {
+	if decision != domain.QuoteStatusApproved && decision != domain.QuoteStatusRejected {
+		return nil, nil, domain.ErrInvalidQuoteDecision
+	}
+
+	order, err := quotes.orders.FindServiceOrderByID(ctx, serviceOrderID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if order.CustomerID != customerID {
+		return nil, nil, domain.ErrServiceOrderNotFound
+	}
+	return quotes.decideQuote(ctx, order, decision)
+}
+
 // AuthenticateExternalNotification reports whether presented matches the
 // configured external-notification secret (design.md §5.1). An unconfigured
 // (empty) secret never authenticates anyone.
@@ -266,6 +304,7 @@ func (quotes *Quotes) decideQuote(ctx context.Context, order *domain.ServiceOrde
 		return nil, nil, domain.ErrQuoteAlreadyDecided
 	}
 
+	previousStatus := order.Status
 	var transitionErr error
 	if decision == domain.QuoteStatusApproved {
 		transitionErr = order.ApproveQuote()
@@ -276,10 +315,12 @@ func (quotes *Quotes) decideQuote(ctx context.Context, order *domain.ServiceOrde
 		return nil, nil, transitionErr
 	}
 
+	enteredAt := quotes.enteredAt(ctx, order.ID, previousStatus)
 	decided, err := quotes.quotes.DecideQuote(ctx, order, quote, decision)
 	if err != nil {
 		return nil, nil, err
 	}
+	quotes.statusChanged(ctx, order, previousStatus, enteredAt)
 	return order, decided, nil
 }
 

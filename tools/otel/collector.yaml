@@ -1,0 +1,23 @@
+# Local OpenTelemetry Collector (Compose profile "observability", specs/observability/
+# design.md §1): receives the API's OTLP/HTTP traces and prints them with the debug
+# exporter, so tracing can be checked without a New Relic account (AC5). In the cloud the
+# API exports straight to New Relic's OTLP endpoint; this file is local only.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+
+exporters:
+  debug:
+    verbosity: normal
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

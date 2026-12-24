@@ -26,6 +26,9 @@ RUN addgroup -S -g 10001 app \
     && adduser -S -D -H -u 10001 -G app -s /sbin/nologin app
 COPY --from=build /out/api /api
 COPY --from=build /out/bootstrap-admin /bootstrap-admin
+# The OpenAPI document served at /docs/openapi.yaml (D17, specs/cloud-deployment/).
+COPY docs/api/openapi.yaml /docs/openapi.yaml
+ENV OPENAPI_SPEC_PATH=/docs/openapi.yaml
 USER 10001:10001
 EXPOSE 8080
 # BusyBox wget (already in Alpine) fails on a non-2xx response, a refused

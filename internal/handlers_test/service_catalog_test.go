@@ -43,7 +43,7 @@ func newCatalogMux(t *testing.T) (*http.ServeMux, *pgxpool.Pool) {
 	tokens := token.NewManager(testSecret, time.Hour)
 	authHandler := auth.NewHandler(auth.NewService(auth.NewRepository(pool), tokens))
 	catalogHandler := servicecatalog.NewHandler(servicecatalog.NewCatalog(servicecatalog.NewRepository(pool)))
-	requireAuth := middleware.RequireAuth(tokens)
+	requireAuth := middleware.RequireAuthWithRole(tokens, token.RoleAdmin)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)

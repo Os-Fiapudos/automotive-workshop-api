@@ -2,7 +2,7 @@
 
 - **Status:** Rascunho
 - **Data:** 2026-12-16
-- **Dúvidas:** D3, D4, D19, D20 (`PLANO_FASE_3.md` §6.4). As rotas protegidas e os papéis estão na ADR-001.
+- **Dúvidas:** D3, D4, D19, D20 (`docs/project/fase-3/plano.md` §6.4). As rotas protegidas e os papéis estão na ADR-001.
 
 ## Contexto
 R02/R03 pedem uma function serverless que valide o CPF, consulte a existência e o status do

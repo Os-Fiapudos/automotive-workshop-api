@@ -8,7 +8,7 @@ Crie no Jira os cards deste arquivo, no projeto **FP** do site **fiapudos.atlass
 Regras:
 
 1. **Crie somente o que está aqui:** 1 Epic e 17 Tasks. Não acrescente cards, subtarefas,
-   critérios ou detalhes. O conteúdo vem de `docs/project/PLANO_FASE_3.md` e do PDF do Tech
+   critérios ou detalhes. O conteúdo vem de `docs/project/fase-3/plano.md` e do PDF do Tech
    Challenge (Fase 3).
 2. **Antes de criar**, busque as issues que já existem no FP (`project = FP`). Se houver card
    equivalente, não duplique: me mostre os possíveis duplicados e pergunte.
@@ -17,7 +17,7 @@ Regras:
 4. **Título:** use exatamente o texto do cabeçalho, com o prefixo `F3-xx`.
 5. **Descrição:** copie o bloco abaixo do cabeçalho. Os itens com `[ ]` viram uma checklist (task
    list) dentro da descrição, não subtarefas. Os códigos R01–R24 e D1–D21 se referem às seções 1 e
-   6 do `PLANO_FASE_3.md`.
+   6 do `plano.md`.
 6. **Label:** `fase-3` em todos os cards.
 7. **Não atribua** responsável, sprint, prioridade nem estimativa.
 8. **No final**, me devolva uma tabela `F3-xx → chave no Jira (FP-nnn)` e a lista dos cards que não
@@ -32,7 +32,7 @@ serverless, 4 repositórios com CI/CD e deploy automático na nuvem, banco geren
 Kubernetes com escalabilidade via Terraform, observabilidade com Datadog ou New Relic,
 documentação de arquitetura, vídeo e PDF de entrega.
 
-Fonte: `docs/project/PLANO_FASE_3.md` e o PDF "13SOAT - Fase 3 - Tech Challenge".
+Fonte: `docs/project/fase-3/plano.md` e o enunciado em PDF ([`enunciado.pdf`](enunciado.pdf)).
 
 ### F3-01 — Tomar as decisões técnicas da Fase 3
 - Requisitos: R17, R18 (rascunhos).
@@ -223,7 +223,7 @@ Fonte: `docs/project/PLANO_FASE_3.md` e o PDF "13SOAT - Fase 3 - Tech Challenge"
 
 ### F3-16 — Verificar a entrega em homologação e produção
 - Depende de: F3-01 a F3-15.
-- Pronto quando: o checklist da seção 5 do `PLANO_FASE_3.md` está completo nos dois ambientes.
+- Pronto quando: o checklist da seção 5 do `plano.md` está completo nos dois ambientes.
 
 ### F3-17 — Gravar o vídeo e entregar o PDF
 - Requisitos: R23, R24.

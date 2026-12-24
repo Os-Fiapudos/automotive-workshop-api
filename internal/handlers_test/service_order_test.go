@@ -49,7 +49,7 @@ func testServiceOrderServer(t *testing.T) (*pgxpool.Pool, string, string) {
 	t.Cleanup(pool.Close)
 
 	tokens := token.NewManager("integration-test-secret", time.Hour)
-	requireAuth := middleware.RequireAuth(tokens)
+	requireAuth := middleware.RequireAuthWithRole(tokens, token.RoleAdmin)
 
 	authHandler := auth.NewHandler(auth.NewService(auth.NewRepository(pool), tokens))
 

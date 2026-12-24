@@ -132,6 +132,13 @@ type ExecutionLister interface {
 	FindServiceExecutionsByServiceOrderID(ctx context.Context, serviceOrderID uuid.UUID) ([]*domain.ServiceExecution, error)
 }
 
+// CustomerOrderLister lists every service order of one customer, any status,
+// most recent first — the read model of GET /api/v1/customer/me/service-orders
+// (specs/cpf-authentication/ BR11).
+type CustomerOrderLister interface {
+	ListServiceOrdersByCustomer(ctx context.Context, customerID uuid.UUID, page, pageSize int) ([]*ServiceOrderListItem, int, error)
+}
+
 // ServiceOrderQueryStore holds the read-only projections of
 // specs/service-order-query/.
 type ServiceOrderQueryStore interface {

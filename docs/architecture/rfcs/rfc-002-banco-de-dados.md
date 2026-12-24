@@ -2,7 +2,7 @@
 
 - **Status:** Rascunho
 - **Data:** 2026-12-16
-- **Dúvidas:** D7, D12 (`PLANO_FASE_3.md` §6.4)
+- **Dúvidas:** D7, D12 (`docs/project/fase-3/plano.md` §6.4)
 
 ## Contexto
 O R09 pede banco gerenciado, e o R19 pede a justificativa da escolha e dos ajustes no modelo
