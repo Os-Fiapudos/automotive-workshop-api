@@ -42,12 +42,15 @@ const externalStatusSecretHeader = "X-External-Status-Secret" // #nosec G101 -- 
 func RegisterRoutes(mux *http.ServeMux, useCases UseCases, requireAuth func(http.Handler) http.Handler) {
 	handler := &serviceOrderHandler{useCases: useCases}
 
+	// Every route is observed (specs/observability/ BR10, BR11): the wrapper
+	// sits outside requireAuth so a 401/403 of an external route is seen too.
 	wrap := func(h http.HandlerFunc) http.Handler {
 		if requireAuth != nil {
-			return requireAuth(h)
+			return observe(useCases.Signals, requireAuth(h))
 		}
-		return h
+		return observe(useCases.Signals, h)
 	}
+	public := func(h http.HandlerFunc) http.Handler { return observe(useCases.Signals, h) }
 
 	mux.Handle("POST /api/v1/service-orders", wrap(handler.create))
 	mux.Handle("POST /api/v1/service-orders/{id}/diagnosis", wrap(handler.startDiagnosis))
@@ -61,21 +64,21 @@ func RegisterRoutes(mux *http.ServeMux, useCases UseCases, requireAuth func(http
 	// established, validating their own tracking token instead of the
 	// administrative JWT (RF12).
 	mux.Handle("POST /api/v1/service-orders/{id}/quote/send", wrap(handler.sendQuote))
-	mux.HandleFunc("POST /api/v1/acompanhamento/{codigo}/orcamento/aprovar", handler.approveQuote)
-	mux.HandleFunc("POST /api/v1/acompanhamento/{codigo}/orcamento/reprovar", handler.rejectQuote)
+	mux.Handle("POST /api/v1/acompanhamento/{codigo}/orcamento/aprovar", public(handler.approveQuote))
+	mux.Handle("POST /api/v1/acompanhamento/{codigo}/orcamento/reprovar", public(handler.rejectQuote))
 
 	// Added by specs/service-order-quote-decision/ §9 (Fase 2): an external
 	// system relays the customer's decision. Deliberately NOT wrapped in
 	// requireAuth — the caller is not a logged-in administrator; the handler
 	// authenticates it with X-External-Notification-Secret instead, before
 	// touching the order (design.md §5.1/§5.3).
-	mux.HandleFunc("POST /api/v1/service-orders/{id}/quote/decision", handler.decideQuoteExternal)
+	mux.Handle("POST /api/v1/service-orders/{id}/quote/decision", public(handler.decideQuoteExternal))
 
 	// Added by specs/service-order-status-update/ (Fase 2): an external tool
 	// (the n8n workflow in tools/n8n/) triggers IN_DIAGNOSIS/COMPLETED/
 	// DELIVERED. Not wrapped in requireAuth for the same reason as the route
 	// above; the handler checks X-External-Status-Secret first (design.md §3).
-	mux.HandleFunc("POST /api/v1/service-orders/{id}/status", handler.updateStatusExternal)
+	mux.Handle("POST /api/v1/service-orders/{id}/status", public(handler.updateStatusExternal))
 
 	// Added by specs/service-order-query/ (RNF02: every route here requires
 	// a valid JWT, unlike the create route above). {id} accepts either a
@@ -115,6 +118,9 @@ type UseCases struct {
 	Queries    *usecase.Queries
 	StockUsage *usecase.StockUsage
 	Metrics    *usecase.Metrics
+	// Signals receives the processing and integration failure signals the
+	// routes emit (specs/observability/). Nil means none.
+	Signals usecase.Signals
 }
 
 type serviceOrderHandler struct {

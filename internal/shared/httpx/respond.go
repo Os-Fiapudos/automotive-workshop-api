@@ -2,7 +2,7 @@ package httpx
 
 import (
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 )
 
@@ -21,7 +21,7 @@ func JSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(v); err != nil {
 		// Status is already written; the most we can do is log it.
-		log.Printf("httpx: encoding response failed: %v", err)
+		slog.Warn("httpx: encoding response failed", "error", err.Error())
 	}
 }
 

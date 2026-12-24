@@ -3,7 +3,7 @@ package servicecatalog
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -84,7 +84,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		EstimatedTime: req.EstimatedTime,
 	})
 	if err != nil {
-		h.fail(w, "create", err)
+		h.fail(w, r, "create", err)
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, toResponse(created))
@@ -103,7 +103,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	services, err := h.catalog.List(r.Context(), filter)
 	if err != nil {
-		h.fail(w, "list", err)
+		h.fail(w, r, "list", err)
 		return
 	}
 	items := make([]serviceResponse, 0, len(services))
@@ -120,7 +120,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	service, err := h.catalog.ByID(r.Context(), id)
 	if err != nil {
-		h.fail(w, "get", err)
+		h.fail(w, r, "get", err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, toResponse(service))
@@ -142,7 +142,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		EstimatedTime: req.EstimatedTime,
 	})
 	if err != nil {
-		h.fail(w, "update", err)
+		h.fail(w, r, "update", err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, toResponse(updated))
@@ -155,7 +155,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.catalog.Deactivate(r.Context(), id); err != nil {
-		h.fail(w, "delete", err)
+		h.fail(w, r, "delete", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -190,7 +190,7 @@ func serviceID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	return id.String(), true
 }
 
-func (h *Handler) fail(w http.ResponseWriter, operation string, err error) {
+func (h *Handler) fail(w http.ResponseWriter, r *http.Request, operation string, err error) {
 	var validation ValidationError
 	switch {
 	case errors.As(err, &validation):
@@ -205,7 +205,7 @@ func (h *Handler) fail(w http.ResponseWriter, operation string, err error) {
 	case errors.Is(err, ErrCodeAlreadyExists):
 		apierror.Write(w, apierror.Conflict("CODE_ALREADY_EXISTS", "service code already exists"))
 	default:
-		log.Printf("servicecatalog: %s failed: %v", operation, err)
+		slog.ErrorContext(r.Context(), "servicecatalog: operation failed", "operation", operation, "error", err.Error())
 		apierror.Write(w, apierror.Internal("unexpected error"))
 	}
 }

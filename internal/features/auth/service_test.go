@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"automotive-workshop-api/internal/shared/token"
 )
 
 type fakeFinder struct {
@@ -31,8 +33,10 @@ func (f fakeFinder) FindByID(_ context.Context, id string) (*User, error) {
 
 type fakeIssuer struct{}
 
-func (fakeIssuer) Generate(userID string) (string, error) { return "token-for-" + userID, nil }
-func (fakeIssuer) TTL() time.Duration                     { return time.Hour }
+func (fakeIssuer) Generate(userID string, role token.Role) (string, error) {
+	return "token-for-" + userID + "-" + string(role), nil
+}
+func (fakeIssuer) TTL() time.Duration { return time.Hour }
 
 func newTestService(t *testing.T) *Service {
 	t.Helper()
@@ -52,8 +56,8 @@ func TestLoginSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Login: %v", err)
 	}
-	if result.AccessToken != "token-for-u-1" {
-		t.Fatalf("token = %q, want token-for-u-1", result.AccessToken)
+	if result.AccessToken != "token-for-u-1-admin" {
+		t.Fatalf("token = %q, want token-for-u-1-admin", result.AccessToken)
 	}
 	if result.ExpiresIn != 3600 {
 		t.Fatalf("expiresIn = %d, want 3600", result.ExpiresIn)

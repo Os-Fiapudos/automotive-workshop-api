@@ -21,6 +21,8 @@ info:
 servers:
 - url: http://localhost:8080
   description: Local (docker-compose) or `go run ./cmd/api`
+- url: /
+  description: Same origin - choose this one on the API's own /docs page (API Gateway, any environment)
 tags:
 - name: auth
   description: 'Administrative login and session identity (specs/auth/). Issues the
@@ -66,7 +68,14 @@ tags:
 
     '
 - name: health
-  description: API health and liveness check.
+  description: API liveness (/health) and readiness (/ready) checks.
+- name: customer-self-service
+  description: 'Routes a customer reaches with the token issued by the CPF/CNPJ authentication
+    function (specs/cpf-authentication/, ADR-001): the customer''s own registration,
+    service orders and quote decisions. Always scoped to the token''s subject; an
+    administrative token is answered 403 here.
+
+    '
 paths:
   /api/v1/auth/login:
     post:
@@ -79,6 +88,7 @@ paths:
 
         '
       operationId: login
+      security: []
       requestBody:
         required: true
         content:
@@ -123,6 +133,15 @@ paths:
       security:
       - bearerAuth: []
       responses:
+        '403':
+          description: 'A customer token (role `customer`) — this route is administrative
+            (code `FORBIDDEN`, ADR-001).
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '200':
           description: The authenticated administrative user (never includes the password
             hash).
@@ -2100,6 +2119,7 @@ paths:
       summary: Health check
       description: Returns service health status. Publicly accessible without authentication.
       operationId: healthCheck
+      security: []
       responses:
         '200':
           description: Service is operational.
@@ -2224,23 +2244,284 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+  /ready:
+    get:
+      tags:
+      - health
+      summary: Readiness check
+      description: 'Public. 200 when the database answers a ping within 2 s, 503 otherwise
+        (D21, specs/observability/ BR6) — the Kubernetes readinessProbe and the New
+        Relic synthetic monitor use it. /health stays a liveness check that never touches
+        the database.
+
+        '
+      operationId: readinessCheck
+      security: []
+      responses:
+        '200':
+          description: Ready to serve traffic.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ready
+        '503':
+          description: The database is unreachable or too slow; the failure reason is
+            logged, never returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: unavailable
+  /api/v1/auth/customer/login:
+    post:
+      tags:
+      - customer-self-service
+      summary: Customer authentication by CPF/CNPJ (served by the authentication function)
+      description: 'Not implemented by this process: the API Gateway routes this path
+        to the serverless authentication function (repository automotive-workshop-lambda-auth,
+        specs/cpf-authentication/ BR1–BR6, D3, D19, D20). Documented here so the whole
+        public surface is in one place. CPF or CNPJ (numeric or alphanumeric), with
+        or without punctuation.
+
+        '
+      operationId: customerLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - document
+              properties:
+                document:
+                  type: string
+                  example: 123.456.789-09
+      responses:
+        '200':
+          description: A customer token (`role` = `customer`, 1 h).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Missing, malformed or check-digit-invalid document (code `INVALID_DOCUMENT`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 'No customer with this document, or the customer is inactive
+            — the same body for both (code `UNAUTHORIZED`, D20).
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/customer/me:
+    get:
+      tags:
+      - customer-self-service
+      summary: The authenticated customer's own registration
+      operationId: getOwnCustomer
+      security:
+      - customerBearerAuth: []
+      responses:
+        '200':
+          description: The customer identified by the token's subject.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '401':
+          description: Missing/invalid token, or the token's customer no longer exists
+            (code `UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: An administrative token (code `FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/customer/me/service-orders:
+    get:
+      tags:
+      - customer-self-service
+      summary: List the authenticated customer's service orders
+      description: Every order of the token's customer, any status, most recent first.
+      operationId: listOwnServiceOrders
+      security:
+      - customerBearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: The customer's orders, in the same envelope as the administrative
+            listing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOrderList'
+        '401':
+          description: Missing or invalid token (code `UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: An administrative token (code `FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/customer/me/service-orders/{id}:
+    get:
+      tags:
+      - customer-self-service
+      summary: One of the authenticated customer's service orders
+      operationId: getOwnServiceOrder
+      security:
+      - customerBearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The order's UUID or its sequential code.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The order's detail, as in the administrative detail route.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOrderDetail'
+        '401':
+          description: Missing or invalid token (code `UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: An administrative token (code `FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 'No such order, or it belongs to another customer — deliberately
+            indistinguishable (code `NOT_FOUND`).
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/customer/me/service-orders/{id}/quote/approve:
+    post:
+      tags:
+      - customer-self-service
+      summary: Approve the sent quote of one's own service order
+      description: 'Same effect as the tracking-token channel: AWAITING_APPROVAL →
+        IN_PROGRESS, quote APPROVED, history entry `approval`. No request body.
+
+        '
+      operationId: approveOwnServiceOrderQuote
+      security:
+      - customerBearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/OwnServiceOrderId'
+      responses:
+        '200':
+          description: The reduced decision projection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOrderQuoteDecision'
+        '401':
+          $ref: '#/components/responses/CustomerUnauthorized'
+        '403':
+          $ref: '#/components/responses/CustomerForbidden'
+        '404':
+          $ref: '#/components/responses/OwnServiceOrderNotFound'
+        '409':
+          description: The quote was already decided or was never sent (code `QUOTE_ALREADY_DECIDED`
+            or `INVALID_STATUS_TRANSITION`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/customer/me/service-orders/{id}/quote/reject:
+    post:
+      tags:
+      - customer-self-service
+      summary: Reject the sent quote of one's own service order
+      description: 'Same effect as the tracking-token channel: AWAITING_APPROVAL →
+        CANCELED, quote REJECTED. No request body.
+
+        '
+      operationId: rejectOwnServiceOrderQuote
+      security:
+      - customerBearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/OwnServiceOrderId'
+      responses:
+        '200':
+          description: The reduced decision projection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOrderQuoteDecision'
+        '401':
+          $ref: '#/components/responses/CustomerUnauthorized'
+        '403':
+          $ref: '#/components/responses/CustomerForbidden'
+        '404':
+          $ref: '#/components/responses/OwnServiceOrderNotFound'
+        '409':
+          description: The quote was already decided or was never sent (code `QUOTE_ALREADY_DECIDED`
+            or `INVALID_STATUS_TRANSITION`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 'Required on every Vehicle Management route, every Service catalog
-        and Product Management route, GET /api/v1/auth/me, and every Service Order
-        route except creation (RNF02) — that includes the Service Order Query routes
-        plus the diagnosis/quote/execution routes added by specs/service-order-diagnosis-quote/,
-        specs/service-order-quote-decision/ (only its send-quote endpoint; approve/reject
-        are customer-facing, see trackingToken, and the external decision route uses
-        externalNotificationSecret), and specs/service-order-execution/.
-        Not required on Customer Management routes (see specs/customer-management/requirements.md
-        §7.2) nor on POST /api/v1/service-orders (CLAUDE.md §1), and not accepted
-        at all by the Service Order Tracking route or the customer-facing quote approve/reject
-        routes (see trackingToken).
+      description: 'Administrative JWT from POST /api/v1/auth/login (claim `role`
+        = `admin`). Required on every route marked with it: customers, vehicles, services,
+        products, GET /api/v1/auth/me and every service order route except the ones
+        that authenticate with trackingToken, externalNotificationSecret or externalStatusSecret.
+        A valid token with another role (a customer token) is answered 403 `FORBIDDEN`
+        on these routes; a token without a `role` claim, with an unknown one, expired
+        or wrongly signed is answered 401 (ADR-001, specs/cpf-authentication/).
+
+        '
+    customerBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'Customer JWT issued by the CPF/CNPJ authentication function behind
+        the API Gateway (POST /api/v1/auth/customer/login): HS256 with the same secret
+        as the API, `sub` = customer id, `role` = `customer`, 1 h lifetime. Accepted
+        only by the /api/v1/customer/me* routes; an administrative token is answered
+        403 there.
 
         '
     trackingToken:
@@ -2278,6 +2559,14 @@ components:
 
         '
   parameters:
+    OwnServiceOrderId:
+      name: id
+      in: path
+      required: true
+      description: The order's UUID (as returned by the listing).
+      schema:
+        type: string
+        format: uuid
     CustomerId:
       name: id
       in: path
@@ -2346,6 +2635,43 @@ components:
         minimum: 1
         maximum: 100
         default: 20
+  responses:
+    BadRequest:
+      description: Malformed request (code `INVALID_REQUEST` or `VALIDATION_ERROR`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unauthorized:
+      description: Missing, malformed or expired bearer token (code `UNAUTHORIZED`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    UnprocessableEntity:
+      description: The request is well-formed but violates a business rule (see the code in the envelope).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    CustomerUnauthorized:
+      description: Missing or invalid customer token (code `UNAUTHORIZED`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    CustomerForbidden:
+      description: An administrative token on a customer route (code `FORBIDDEN`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    OwnServiceOrderNotFound:
+      description: No such order, or it belongs to another customer - deliberately indistinguishable (code `NOT_FOUND`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
   schemas:
     CreateCustomerRequest:
       type: object
@@ -2811,6 +3137,7 @@ components:
           items:
             $ref: '#/components/schemas/ServiceOrderRequestedService'
         quote:
+          type: object
           allOf:
           - $ref: '#/components/schemas/ServiceOrderQuote'
           nullable: true

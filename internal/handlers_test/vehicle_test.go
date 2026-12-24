@@ -70,7 +70,7 @@ func vehicleTestServer(t *testing.T) (*httptest.Server, *pgxpool.Pool, string) {
 	vehicleService := vehicle.NewVehicleService(vehicle.NewPostgresVehicleRepository(pool), testCustomerLookup{service: customerService})
 
 	tokens := token.NewManager(vehicleTestSecret, time.Hour)
-	requireAuth := middleware.RequireAuth(tokens)
+	requireAuth := middleware.RequireAuthWithRole(tokens, token.RoleAdmin)
 
 	router := http.NewServeMux()
 	vehicle.RegisterRoutes(router, vehicleService, requireAuth)
@@ -78,7 +78,7 @@ func vehicleTestServer(t *testing.T) (*httptest.Server, *pgxpool.Pool, string) {
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
 
-	bearer, err := tokens.Generate("integration-test-user")
+	bearer, err := tokens.Generate("integration-test-user", token.RoleAdmin)
 	require.NoError(t, err)
 
 	return server, pool, "Bearer " + bearer

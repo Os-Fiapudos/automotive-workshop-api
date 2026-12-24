@@ -36,7 +36,7 @@ func newTestMux(t *testing.T) *http.ServeMux {
 
 	tokens := token.NewManager(testSecret, time.Hour)
 	handler := auth.NewHandler(auth.NewService(auth.NewRepository(pool), tokens))
-	requireAuth := middleware.RequireAuth(tokens)
+	requireAuth := middleware.RequireAuthWithRole(tokens, token.RoleAdmin)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/auth/login", handler.Login)
@@ -83,12 +83,15 @@ func getMe(t *testing.T, mux *http.ServeMux, authorization string) *httptest.Res
 func TestLoginWithValidCredentials(t *testing.T) {
 	mux := newTestMux(t)
 	tok := loginToken(t, mux)
-	userID, err := token.NewManager(testSecret, time.Hour).Verify(tok)
+	claims, err := token.NewManager(testSecret, time.Hour).Verify(tok)
 	if err != nil {
 		t.Fatalf("returned token does not verify: %v", err)
 	}
-	if userID == "" {
+	if claims.Subject == "" {
 		t.Fatal("token subject is empty")
+	}
+	if claims.Role != token.RoleAdmin {
+		t.Fatalf("role = %q, want admin (specs/cpf-authentication/ BR8)", claims.Role)
 	}
 }
 
@@ -126,11 +129,11 @@ func TestMeWithInvalidToken(t *testing.T) {
 func TestMeWithExpiredToken(t *testing.T) {
 	mux := newTestMux(t)
 	valid := loginToken(t, mux)
-	userID, err := token.NewManager(testSecret, time.Hour).Verify(valid)
+	claims, err := token.NewManager(testSecret, time.Hour).Verify(valid)
 	if err != nil {
 		t.Fatalf("verify: %v", err)
 	}
-	expired, err := token.NewManager(testSecret, -time.Minute).Generate(userID)
+	expired, err := token.NewManager(testSecret, -time.Minute).Generate(claims.Subject, token.RoleAdmin)
 	if err != nil {
 		t.Fatalf("generate expired: %v", err)
 	}

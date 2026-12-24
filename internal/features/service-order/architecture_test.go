@@ -99,7 +99,7 @@ func TestValueTypePackagesStayInfrastructureFree(t *testing.T) {
 // independent of one another (each points inward only) and the whole slice
 // free of other features' packages (CLAUDE.md §9.2).
 func TestAdaptersDoNotDependOnEachOtherOrOnOtherFeatures(t *testing.T) {
-	adapters := []string{"postgres", "httpapi", "notifier"}
+	adapters := []string{"postgres", "httpapi", "notifier", "telemetry"}
 	for _, adapter := range adapters {
 		root := featureRoot + "/adapter/" + adapter
 		graph := loadImportGraph(t, "./adapter/"+adapter)
