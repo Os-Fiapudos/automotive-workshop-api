@@ -2,7 +2,7 @@
 
 Status: **Rascunho para revisão do time** (2026-12-24). Card: FP-59 (F3-03) para a spec,
 FP-63 (F3-07, function) e FP-65 (F3-09, API) para a implementação.
-Decisões de origem: `docs/project/PLANO_FASE_3.md` §6.4 (D2, D3, D4, D19, D20),
+Decisões de origem: `docs/project/fase-3/plano.md` §6.4 (D2, D3, D4, D19, D20),
 [ADR-001](../../docs/architecture/adrs/adr-001-papeis-no-jwt.md) e
 [RFC-003](../../docs/architecture/rfcs/rfc-003-autenticacao-por-cpf.md).
 

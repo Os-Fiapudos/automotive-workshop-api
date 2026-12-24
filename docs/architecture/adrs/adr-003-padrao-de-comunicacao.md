@@ -2,7 +2,7 @@
 
 - **Status:** Rascunho
 - **Data:** 2026-12-16
-- **Dúvidas:** D5, D16 (`PLANO_FASE_3.md` §6.4)
+- **Dúvidas:** D5, D16 (`docs/project/fase-3/plano.md` §6.4)
 
 ## Contexto
 A Fase 3 acrescenta um API Gateway e uma function serverless. O enunciado cita o padrão de

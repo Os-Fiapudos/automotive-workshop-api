@@ -92,7 +92,7 @@ Toda Ordem de Serviço transita rigorosamente pelos seguintes estados:
 
 ## Fase 3 — Nuvem, Autenticação por CPF e Observabilidade
 
-> Planejamento, requisitos (R01–R24) e decisões (D1–D21): [`docs/project/PLANO_FASE_3.md`](docs/project/PLANO_FASE_3.md).
+> Planejamento, requisitos (R01–R24) e decisões (D1–D21): [`docs/project/fase-3/plano.md`](docs/project/fase-3/plano.md).
 > RFCs e ADRs: [`docs/architecture/rfcs/`](docs/architecture/rfcs/README.md) e [`docs/architecture/adrs/`](docs/architecture/adrs/README.md).
 
 ### Objetivo e escopo desta fase
@@ -984,7 +984,7 @@ automotive-workshop-api/
 │   ├── api/                        # openapi.yaml (contrato completo), coleções Postman e Insomnia
 │   ├── architecture/               # diagramas, banco de dados (ER), RFCs e ADRs da Fase 3
 │   ├── data-model/                 # entities.md, schema.sql (conferido na CI) e seed.sql
-│   ├── project/                    # enunciados, planejamento e cards
+│   ├── project/                    # enunciados, planejamento e cards, por fase (fase-1/, fase-2/, fase-3/)
 │   └── security/                   # relatórios de segurança
 ├── scripts/                        # Scripts de automação
 │   ├── coverage.sh                 # Aferição e validação do gate de cobertura (>= 80%)

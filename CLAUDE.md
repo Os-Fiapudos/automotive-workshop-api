@@ -68,7 +68,7 @@ are records of the decision as it stood when those specs were written — they a
 the rule, same convention already used for the Go 1.22→1.25 note in section 2.
 
 **Phase 3 (2026-12, branch `feature/fase-3-implementacao`)** — decisions in
-[docs/project/PLANO_FASE_3.md](docs/project/PLANO_FASE_3.md) §6.4 (D1–D21), RFC-001..004 and
+[docs/project/fase-3/plano.md](docs/project/fase-3/plano.md) §6.4 (D1–D21), RFC-001..004 and
 ADR-001..004 under [docs/architecture/](docs/architecture/):
 - **Roles in the JWT (D2, ADR-001, [specs/cpf-authentication/](specs/cpf-authentication/))**:
   tokens carry `role` (`admin` | `customer`). Every pre-existing JWT route now requires

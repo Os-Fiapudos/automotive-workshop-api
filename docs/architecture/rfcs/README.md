@@ -2,7 +2,7 @@
 
 Decisões técnicas relevantes (R17). Estado: **Rascunho**, decididas no F3-01 (2026-12-16) e
 finalizadas no F3-14. A origem de cada decisão (D1–D21) está em
-[`docs/project/PLANO_FASE_3.md`](../../project/PLANO_FASE_3.md) §6.4.
+[`docs/project/fase-3/plano.md`](../../project/fase-3/plano.md) §6.4.
 
 | RFC | Tema | Dúvidas |
 |---|---|---|

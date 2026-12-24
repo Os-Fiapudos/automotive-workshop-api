@@ -1,6 +1,6 @@
 # Banco de dados — justificativa e modelo relacional (R19, F3-13)
 
-- **Decisões:** D6, D7, D12 (`docs/project/PLANO_FASE_3.md` §6.4), [RFC-002](rfcs/rfc-002-banco-de-dados.md),
+- **Decisões:** D6, D7, D12 (`docs/project/fase-3/plano.md` §6.4), [RFC-002](rfcs/rfc-002-banco-de-dados.md),
   [ADR-004](adrs/adr-004-migrations-no-repo-app.md).
 - **Fontes da verdade:** [`migrations/`](../../migrations/) (o que roda),
   [`docs/data-model/schema.sql`](../data-model/schema.sql) (schema completo, legível) e

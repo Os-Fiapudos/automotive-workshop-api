@@ -1,6 +1,6 @@
 # Diagramas de arquitetura — Fase 3 (R15, R16, F3-14)
 
-Decisões de origem: `docs/project/PLANO_FASE_3.md` §6.4, as [RFCs](rfcs/README.md) e os
+Decisões de origem: `docs/project/fase-3/plano.md` §6.4, as [RFCs](rfcs/README.md) e os
 [ADRs](adrs/README.md). O modelo de dados está em [banco-de-dados.md](banco-de-dados.md).
 Os diagramas usam Mermaid (o GitHub renderiza direto no Markdown).
 

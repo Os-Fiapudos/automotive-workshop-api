@@ -1,7 +1,7 @@
 # Requirements — Deploy em nuvem (AWS) por ambiente — Fase 3
 
 Status: **Rascunho para revisão do time** (2026-12-24). Cards: FP-59 (spec), FP-60 (F3-04),
-FP-61 (F3-05), FP-62 (F3-06), FP-64 (F3-08). Decisões de origem: `PLANO_FASE_3.md` §6.4
+FP-61 (F3-05), FP-62 (F3-06), FP-64 (F3-08). Decisões de origem: `docs/project/fase-3/plano.md` §6.4
 (D1, D5, D6, D7, D13, D14, D15, D17), [RFC-001](../../docs/architecture/rfcs/rfc-001-nuvem.md),
 [RFC-002](../../docs/architecture/rfcs/rfc-002-banco-de-dados.md), ADR-002, ADR-003, ADR-004.
 

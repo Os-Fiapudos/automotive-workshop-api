@@ -1,7 +1,7 @@
 # Requirements — Observabilidade (logs, correlação, traces, sinais de OS) — Fase 3
 
 Status: **Rascunho para revisão do time** (2026-12-24). Cards: FP-59 (spec), FP-66 (F3-10),
-FP-67 (F3-11), FP-68 (F3-12). Decisões de origem: `PLANO_FASE_3.md` §6.4 (D8, D9, D10, D11,
+FP-67 (F3-11), FP-68 (F3-12). Decisões de origem: `docs/project/fase-3/plano.md` §6.4 (D8, D9, D10, D11,
 D18, D21) e [RFC-004](../../docs/architecture/rfcs/rfc-004-observabilidade.md).
 
 ## 1. Contexto

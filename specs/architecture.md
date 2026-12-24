@@ -746,7 +746,7 @@ their source:
     `products` and `services` and writes `stock_movements` through its own SQL.
 
 23. **Phase 3: roles, observability and deployment to an existing cloud cluster**
-    (2026-12, decisions D1–D21 in `docs/project/PLANO_FASE_3.md` §6.4, RFC-001..004 and
+    (2026-12, decisions D1–D21 in `docs/project/fase-3/plano.md` §6.4, RFC-001..004 and
     ADR-001..004 in `docs/architecture/`).
     - *Roles in the JWT* (ADR-001, `specs/cpf-authentication/`): `admin` for every
       pre-existing protected route, `customer` for `/api/v1/customer/me*`; 403 on the wrong

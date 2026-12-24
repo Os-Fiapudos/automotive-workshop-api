@@ -2,7 +2,7 @@
 
 - **Status:** Rascunho
 - **Data:** 2026-12-16
-- **Dúvidas:** D15 (`PLANO_FASE_3.md` §6.4)
+- **Dúvidas:** D15 (`docs/project/fase-3/plano.md` §6.4)
 
 ## Contexto
 O R10 pede um cluster Kubernetes com escalabilidade. A Fase 2 já tem HPA (2–8 réplicas, CPU 70%,
