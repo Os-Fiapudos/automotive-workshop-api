@@ -1,42 +1,58 @@
 #!/usr/bin/env bash
 #
-# Staged deploy of the API to Kubernetes (specs/ci-cd-pipeline/design.md §4). The CI
-# `deploy` job runs one stage per step against an ephemeral cluster inside the runner; on a
-# developer machine, `up` builds the demonstration environment, which stays up.
+# Staged deploy of the API to one environment of an existing Kubernetes cluster
+# (specs/cloud-deployment/design.md §3.1; stages and safety rules inherited from
+# specs/ci-cd-pipeline/). The cluster, its namespaces, the database and the application
+# secrets are owned by the infrastructure repositories (automotive-workshop-infra-k8s,
+# automotive-workshop-infra-db — D13/D14); this script only deploys the application.
 #
 # Usage: scripts/deploy.sh <stage>
-#   check      tools, the /infra and /k8s contract (FP-34/FP-35, design.md §9), IMAGE,
-#              manifest rendering — creates nothing
-#   infra      terraform apply (cluster, namespace, metrics-server, Postgres) and wait until
-#              Postgres accepts connections
+#   check      tools, environment, IMAGE and manifest rendering — needs no cluster
+#   kubeconfig EKS only (EKS_CLUSTER_NAME set): writes a kubeconfig for the cluster to
+#              DEPLOY_KUBECONFIG; the later stages use it
 #   config     API Secret, bootstrap Secret, migrations ConfigMap, registry pull Secret
 #   migrate    migration Job until Complete — Failed or a timeout stops here (no rollout)
 #   bootstrap  /bootstrap-admin Job until Complete
-#   rollout    Deployment/Service/HPA with IMAGE; wait for the rollout
-#   smoke      port-forward the Service and run scripts/deploy-smoke.sh
+#   rollout    ConfigMap/Deployment/Service/HPA with IMAGE; wait for the rollout
+#   smoke      port-forward the Service and run scripts/deploy-smoke.sh (/health, /ready,
+#              authenticated route)
 #   evidence   sanitized evidence in DEPLOY_EVIDENCE_DIR (summary.md, logs, cluster state)
-#   destroy    terraform destroy (outside CI: only with DEPLOY_CONFIRM_DESTROY=yes)
-#   up         check, infra, config, migrate, bootstrap, rollout, smoke, evidence — the
-#              demonstration environment; never destroys
+#   up         every stage above, in order
 #
 # Environment (each stage checks only what it uses and never prints a value):
+#   DEPLOY_ENV                 homologacao | producao | local (default local) — picks
+#                              NAMESPACE (automotive-workshop-hml / -prd / automotive-workshop)
+#                              and NODE_PORT (30080 / 30081 / 30080)
+#   NAMESPACE, NODE_PORT       override the environment's defaults
+#   EKS_CLUSTER_NAME, AWS_REGION   EKS cluster (the kubeconfig stage); AWS credentials come
+#                              from the standard AWS_* variables (Learner Lab, D1)
+#   KUBE_CONTEXT               without EKS_CLUSTER_NAME: the kubeconfig context to deploy to.
+#                              Required — the script never deploys to whatever context
+#                              happens to be selected
+#   SECRETS_SOURCE             aws (default with EKS_CLUSTER_NAME) | env (default otherwise)
+#   APP_SECRET_ID              Secrets Manager id of JWT_SECRET, EXTERNAL_NOTIFICATION_SECRET,
+#                              EXTERNAL_STATUS_UPDATE_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+#                              (default automotive-workshop/<DEPLOY_ENV>/app)
+#   DATABASE_SECRET_ID         Secrets Manager id of DATABASE_URL
+#                              (default automotive-workshop/<DEPLOY_ENV>/database)
+#   With SECRETS_SOURCE=env, the same keys are read from the environment:
+#   DATABASE_URL, JWT_SECRET, EXTERNAL_NOTIFICATION_SECRET, EXTERNAL_STATUS_UPDATE_SECRET,
+#   ADMIN_EMAIL, ADMIN_PASSWORD
+#   ADMIN_NAME                 optional
 #   IMAGE                      name:<tag>[@sha256:<digest>] or name@sha256:<digest>,
 #                              lowercase, not :latest (CI: name:<sha>@<digest>)
-#   DEPLOY_ID                  environment id (default local-<UTC timestamp>;
-#                              CI: ci-<run id>-<attempt>)
-#   DEPLOY_EPHEMERAL           "true" for CI's throwaway environment
-#   POSTGRES_PASSWORD          Terraform's postgres_password and DATABASE_URL
-#   JWT_SECRET, EXTERNAL_NOTIFICATION_SECRET, EXTERNAL_STATUS_UPDATE_SECRET
+#   DEPLOY_ID                  run id (default local-<UTC timestamp>; CI: ci-<run id>-<attempt>)
 #   RESEND_API_KEY, RESEND_FROM_EMAIL     optional pair
-#   ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME (optional)   bootstrap Job and smoke test
+#   NEW_RELIC_LICENSE_KEY      optional: traces go to New Relic over OTLP (D8)
+#   OTEL_EXPORTER_OTLP_ENDPOINT   optional (default https://otlp.nr-data.net with the key)
 #   REGISTRY_USERNAME, REGISTRY_PASSWORD  optional: image pull Secret for a private package
-#   SIMULATE_MIGRATION_FAILURE "true": add a migration that always fails (needs
-#                              DEPLOY_EPHEMERAL=true)
+#   DEPLOY_KUBECONFIG          default $RUNNER_TEMP (or $TMPDIR)/automotive-workshop-<env>.kubeconfig
 #   DEPLOY_EVIDENCE_DIR        default deploy-evidence/<DEPLOY_ID> (git-ignored)
-#   POSTGRES_READY_TIMEOUT 180, MIGRATION_TIMEOUT 300, BOOTSTRAP_TIMEOUT 180,
-#   ROLLOUT_TIMEOUT 300 (seconds); SMOKE_LOCAL_PORT 18080
+#   MIGRATION_TIMEOUT 300, BOOTSTRAP_TIMEOUT 180, ROLLOUT_TIMEOUT 300 (seconds);
+#   SMOKE_LOCAL_PORT 18080
 #
-# Requires terraform, kubectl (its built-in kustomize renders the manifests), curl and jq.
+# Requires kubectl (its built-in kustomize renders the manifests), curl and jq; the aws CLI
+# for the kubeconfig stage and SECRETS_SOURCE=aws.
 
 set -euo pipefail
 umask 077
@@ -44,13 +60,13 @@ umask 077
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/.."
 
-# The integration contract with FP-34 (/k8s) and FP-35 (/infra) — design.md §9.
-INFRA_DIR=infra
+# The integration contract with /k8s (FP-34) and the infrastructure repositories
+# (specs/cloud-deployment/design.md §2).
 K8S_DIR=k8s
-NAMESPACE=automotive-workshop
 API_IMAGE_NAME=ghcr.io/os-fiapudos/automotive-workshop-api # as committed in /k8s
 DEPLOYMENT=automotive-workshop-api
 SERVICE=automotive-workshop-api
+API_CONFIGMAP=automotive-workshop-api-config
 API_SECRET=automotive-workshop-api-secrets
 ADMIN_SECRET=automotive-workshop-admin-bootstrap
 PULL_SECRET=ghcr-pull
@@ -58,20 +74,41 @@ MIGRATIONS_CONFIGMAP=automotive-workshop-api-migrations
 DEPLOY_INFO_CONFIGMAP=automotive-workshop-deploy
 MIGRATION_JOB_BASE=automotive-workshop-api-migrate
 BOOTSTRAP_JOB_BASE=automotive-workshop-api-bootstrap-admin
-ROLLOUT_FILES="deployment.yaml service.yaml hpa.yaml"
+ROLLOUT_FILES="configmap.yaml deployment.yaml service.yaml hpa.yaml"
 FIELD_MANAGER=automotive-workshop-cd
-SIMULATED_FAILURE_FILE=99999999_fp36_simulated_failure.up.sql
+DEFAULT_OTLP_ENDPOINT=https://otlp.nr-data.net
 
-# Credentials redacted from everything the evidence stage writes (design.md §6.4).
-SECRET_VARS="POSTGRES_PASSWORD JWT_SECRET EXTERNAL_NOTIFICATION_SECRET \
-EXTERNAL_STATUS_UPDATE_SECRET ADMIN_PASSWORD REGISTRY_PASSWORD RESEND_API_KEY"
+# Credentials redacted from everything the evidence stage writes (design.md §6.4 of
+# specs/ci-cd-pipeline/).
+SECRET_VARS="DATABASE_URL JWT_SECRET EXTERNAL_NOTIFICATION_SECRET \
+EXTERNAL_STATUS_UPDATE_SECRET ADMIN_PASSWORD REGISTRY_PASSWORD RESEND_API_KEY \
+NEW_RELIC_LICENSE_KEY AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN"
+
+DEPLOY_ENV=${DEPLOY_ENV:-local}
+case $DEPLOY_ENV in
+homologacao) DEFAULT_NAMESPACE=automotive-workshop-hml DEFAULT_NODE_PORT=30080 ;;
+producao) DEFAULT_NAMESPACE=automotive-workshop-prd DEFAULT_NODE_PORT=30081 ;;
+local) DEFAULT_NAMESPACE=automotive-workshop DEFAULT_NODE_PORT=30080 ;;
+*)
+    echo "error: DEPLOY_ENV must be homologacao, producao or local" >&2
+    exit 2
+    ;;
+esac
+NAMESPACE=${NAMESPACE:-$DEFAULT_NAMESPACE}
+NODE_PORT=${NODE_PORT:-$DEFAULT_NODE_PORT}
+if [[ -n ${EKS_CLUSTER_NAME:-} ]]; then
+    SECRETS_SOURCE=${SECRETS_SOURCE:-aws}
+else
+    SECRETS_SOURCE=${SECRETS_SOURCE:-env}
+fi
+APP_SECRET_ID=${APP_SECRET_ID:-automotive-workshop/$DEPLOY_ENV/app}
+DATABASE_SECRET_ID=${DATABASE_SECRET_ID:-automotive-workshop/$DEPLOY_ENV/database}
+DEPLOY_KUBECONFIG=${DEPLOY_KUBECONFIG:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/automotive-workshop-$DEPLOY_ENV.kubeconfig}
 
 DEPLOY_ID=${DEPLOY_ID:-local-$(date -u +%Y%m%d%H%M%S)}
 export DEPLOY_ID # `up` runs every stage as a child process of this one
-DEPLOY_EPHEMERAL=${DEPLOY_EPHEMERAL:-false}
 DEPLOY_COMMIT=${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}
 EVIDENCE_DIR=${DEPLOY_EVIDENCE_DIR:-deploy-evidence/$DEPLOY_ID}
-POSTGRES_READY_TIMEOUT=${POSTGRES_READY_TIMEOUT:-180}
 MIGRATION_TIMEOUT=${MIGRATION_TIMEOUT:-300}
 BOOTSTRAP_TIMEOUT=${BOOTSTRAP_TIMEOUT:-180}
 ROLLOUT_TIMEOUT=${ROLLOUT_TIMEOUT:-300}
@@ -158,50 +195,77 @@ urlencode() {
     printf '%s' "$out"
 }
 
-# --- Terraform (design.md §6.3) -------------------------------------------------------
+# --- Cluster ------------------------------------------------------------------------------
 
-tf() { terraform -chdir="$INFRA_DIR" "$@"; }
-
-# Prints only the human-readable message of each `terraform -json` line (plus a
-# diagnostic's detail): resource addresses and progress, never attribute or output values.
-# The kind provider does not mark the cluster's private key as sensitive, so plain plan
-# output would print it.
-tf_messages() {
-    jq -R -r --unbuffered '
-        . as $line | (try fromjson catch null) as $msg
-        | if ($msg | type) == "object" then
-            ($msg["@message"] // "")
-            + (if $msg.diagnostic.detail then "\n    " + ($msg.diagnostic.detail | gsub("\n"; "\n    ")) else "" end)
-          else $line end'
-}
-
-tf_init() { tf init -input=false -no-color >/dev/null; }
-
-tf_output() { tf output -raw "$1" 2>/dev/null; }
-
-# Points kubectl at the cluster Terraform created — never at whatever context the
-# developer's kubeconfig happens to have selected.
+# Points kubectl at the target cluster: the kubeconfig the kubeconfig stage wrote (EKS), or
+# the explicitly named KUBE_CONTEXT — never at whatever context happens to be selected.
 use_cluster() {
-    local path
-    path=$(tf_output kubeconfig_path) ||
-        die "Terraform output kubeconfig_path not found — run the infra stage first (contract: specs/ci-cd-pipeline/design.md §9 item 5)"
-    [[ -f $path ]] || die "the kubeconfig Terraform reports does not exist — run the infra stage again"
-    export KUBECONFIG=$path
+    if [[ -n ${EKS_CLUSTER_NAME:-} ]]; then
+        [[ -f $DEPLOY_KUBECONFIG ]] || die "no kubeconfig at DEPLOY_KUBECONFIG — run the kubeconfig stage first"
+        export KUBECONFIG=$DEPLOY_KUBECONFIG
+        return 0
+    fi
+    [[ -n ${KUBE_CONTEXT:-} ]] ||
+        die "set KUBE_CONTEXT to the kubeconfig context to deploy to (or EKS_CLUSTER_NAME for EKS)"
+    # A one-context copy in WORK_DIR (0600, removed on exit): the developer's kubeconfig and
+    # its current-context are never modified.
+    local copy=$WORK_DIR/kubeconfig
+    if [[ ! -f $copy ]]; then
+        kubectl config view --minify --flatten --context "$KUBE_CONTEXT" >"$copy" 2>/dev/null ||
+            die "kubeconfig context $KUBE_CONTEXT not found"
+    fi
+    export KUBECONFIG=$copy
 }
 
 kc() { kubectl --namespace "$NAMESPACE" "$@"; }
 
 # Applies generated objects (Secrets, ConfigMaps) server-side: client-side apply would copy
-# their values into the last-applied-configuration annotation (design.md §6.2).
+# their values into the last-applied-configuration annotation.
 apply_server_side() { kubectl apply --server-side --force-conflicts --field-manager="$FIELD_MANAGER" "$@"; }
 
-database_url() {
-    local template
-    template=$(tf_output postgres_database_url_template) ||
-        die "Terraform output postgres_database_url_template not found (contract: design.md §9 item 5)"
-    [[ $template == *"<password>"* ]] ||
-        die "postgres_database_url_template has no <password> placeholder (contract: design.md §9 item 5)"
-    printf '%s' "${template/<password>/$(urlencode "$POSTGRES_PASSWORD")}"
+# The namespace belongs to automotive-workshop-infra-k8s (Terraform) in the cloud; locally
+# there is no Terraform any more, so a missing namespace is created only for DEPLOY_ENV=local.
+ensure_namespace() {
+    kubectl get namespace "$NAMESPACE" >/dev/null 2>&1 && return 0
+    [[ $DEPLOY_ENV == local ]] ||
+        die "namespace $NAMESPACE does not exist — it is created by automotive-workshop-infra-k8s (stacks/cluster)"
+    log "creating namespace $NAMESPACE (DEPLOY_ENV=local only)"
+    kubectl create namespace "$NAMESPACE" >/dev/null
+}
+
+# --- Secrets (specs/cloud-deployment/ BR4) --------------------------------------------------
+
+# secret_json SECRET_ID — the SecretString of a Secrets Manager secret, on stdout only.
+secret_json() {
+    aws secretsmanager get-secret-value --secret-id "$1" --query SecretString --output text ||
+        die "could not read the secret $1 from AWS Secrets Manager (expired Learner Lab credentials?)"
+}
+
+# load_secret_keys SECRET_ID KEY... — sets each KEY from the JSON secret; a key missing from
+# the JSON leaves the variable empty (require_env then names it).
+load_secret_keys() {
+    local id=$1 json key value
+    shift
+    json=$(secret_json "$id")
+    for key in "$@"; do
+        value=$(jq -r --arg key "$key" '.[$key] // empty' <<<"$json") || die "the secret $id is not a JSON object"
+        printf -v "$key" '%s' "$value"
+    done
+}
+
+# load_secrets — fills the application's credentials from SECRETS_SOURCE. With env, they
+# are already in the environment.
+load_secrets() {
+    case $SECRETS_SOURCE in
+    env) ;;
+    aws)
+        require_tools aws jq
+        load_secret_keys "$APP_SECRET_ID" JWT_SECRET EXTERNAL_NOTIFICATION_SECRET \
+            EXTERNAL_STATUS_UPDATE_SECRET ADMIN_EMAIL ADMIN_PASSWORD
+        load_secret_keys "$DATABASE_SECRET_ID" DATABASE_URL
+        ;;
+    *) die "SECRETS_SOURCE must be aws or env" ;;
+    esac
 }
 
 # --- Image and manifests (design.md §2, §5) ---------------------------------------------
@@ -243,8 +307,9 @@ validate_image() {
 
 # render OUTPUT NAME_SUFFIX FILE... — copies the given /k8s files into a scratch directory
 # and renders them with kubectl's built-in kustomize: namespace, deploy annotations, the
-# API image (when IMAGE is set) and, for Jobs, a per-run name suffix. The committed
-# manifests are never modified.
+# API image (when IMAGE is set), for Jobs a per-run name suffix, and the environment's
+# patches (the Service's nodePort, APP_ENV in the ConfigMap). The committed manifests are
+# never modified.
 render() {
     local output=$1 suffix=$2 dir file
     shift 2
@@ -266,6 +331,7 @@ render() {
         echo "commonAnnotations:"
         echo "  automotive-workshop/deploy-id: \"$DEPLOY_ID\""
         echo "  automotive-workshop/commit-sha: \"$DEPLOY_COMMIT\""
+        echo "  automotive-workshop/environment: \"$DEPLOY_ENV\""
         if [[ -n ${IMAGE:-} ]]; then
             parse_image
             echo "images:"
@@ -278,11 +344,28 @@ render() {
                 echo "    digest: $IMAGE_DIGEST"
             fi
         fi
+        if [[ " $* " == *" service.yaml "* || " $* " == *" configmap.yaml "* ]]; then
+            echo "patches:"
+        fi
+        if [[ " $* " == *" service.yaml "* ]]; then
+            echo "  - target: {kind: Service, name: $SERVICE}"
+            echo "    patch: |-"
+            echo "      - op: replace"
+            echo "        path: /spec/ports/0/nodePort"
+            echo "        value: $NODE_PORT"
+        fi
+        if [[ " $* " == *" configmap.yaml "* ]]; then
+            echo "  - target: {kind: ConfigMap, name: $API_CONFIGMAP}"
+            echo "    patch: |-"
+            echo "      - op: add"
+            echo "        path: /data/APP_ENV"
+            echo "        value: \"$DEPLOY_ENV\""
+        fi
     } >"$dir/kustomization.yaml"
     kubectl kustomize "$dir" >"$output" || die "could not render ${*} (kubectl kustomize)"
     # No placeholder may reach the cluster (FP-36: "sem <org> ou <tag>").
     if grep -nE '^[[:space:]-]*image:.*[<>]' "$output" >&2; then
-        die "a placeholder image reached the rendered manifests — /k8s must name the API image $API_IMAGE_NAME (design.md §9 item 7)"
+        die "a placeholder image reached the rendered manifests — /k8s must name the API image $API_IMAGE_NAME"
     fi
 }
 
@@ -387,84 +470,82 @@ leaked_credentials() {
 
 # --- Stages -----------------------------------------------------------------------------
 
-check_simulation_allowed() {
-    if [[ ${SIMULATE_MIGRATION_FAILURE:-false} == true && $DEPLOY_EPHEMERAL != true ]]; then
-        die "SIMULATE_MIGRATION_FAILURE leaves the database dirty — it is only accepted with DEPLOY_EPHEMERAL=true"
-    fi
-}
-
 stage_check() {
-    require_tools terraform kubectl curl jq
+    require_tools kubectl curl jq
     local missing=() file job
-    compgen -G "$INFRA_DIR/*.tf" >/dev/null ||
-        missing+=("$INFRA_DIR/*.tf (FP-35, specs/infrastructure-provisioning/)")
     for file in $ROLLOUT_FILES migration-job.yaml bootstrap-admin-job.yaml; do
         [[ -f $K8S_DIR/$file ]] || missing+=("$K8S_DIR/$file (FP-34, specs/kubernetes-deployment/)")
     done
-    if ((${#missing[@]} > 0)); then
-        die "the deploy contract (specs/ci-cd-pipeline/design.md §9) is not met — missing: ${missing[*]}"
-    fi
+    ((${#missing[@]} == 0)) || die "the deploy contract is not met — missing: ${missing[*]}"
 
     [[ $DEPLOY_ID =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] ||
         die "DEPLOY_ID must be lowercase letters, digits and dashes"
+    [[ $NAMESPACE =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ && ${#NAMESPACE} -le 63 ]] ||
+        die "NAMESPACE must be a valid Kubernetes name"
+    if [[ ! $NODE_PORT =~ ^[0-9]+$ ]] || ((NODE_PORT < 30000 || NODE_PORT > 32767)); then
+        die "NODE_PORT must be in the NodePort range 30000-32767"
+    fi
     for job in "$MIGRATION_JOB" "$BOOTSTRAP_JOB"; do
         ((${#job} <= 63)) || die "Job name $job is longer than 63 characters — use a shorter DEPLOY_ID"
     done
-    check_simulation_allowed
     validate_image
 
     # Render everything now, so a contract mismatch fails before any resource exists.
     # shellcheck disable=SC2086 # ROLLOUT_FILES is a list
     render "$WORK_DIR/app.yaml" "" $ROLLOUT_FILES
     expect_api_image "$WORK_DIR/app.yaml" "$K8S_DIR/deployment.yaml"
+    grep -qE "^[[:space:]]+nodePort: $NODE_PORT\$" "$WORK_DIR/app.yaml" ||
+        die "$K8S_DIR/service.yaml did not take nodePort $NODE_PORT (it must be a NodePort Service — ADR-003)"
+    grep -qE "^[[:space:]]+APP_ENV: \"?$DEPLOY_ENV\"?\$" "$WORK_DIR/app.yaml" ||
+        die "$K8S_DIR/configmap.yaml did not take APP_ENV=$DEPLOY_ENV"
     render "$WORK_DIR/bootstrap.yaml" "-$DEPLOY_ID" bootstrap-admin-job.yaml
     expect_api_image "$WORK_DIR/bootstrap.yaml" "$K8S_DIR/bootstrap-admin-job.yaml"
     grep -q '/bootstrap-admin' "$WORK_DIR/bootstrap.yaml" ||
-        die "$K8S_DIR/bootstrap-admin-job.yaml does not run /bootstrap-admin (design.md §9 item 11)"
+        die "$K8S_DIR/bootstrap-admin-job.yaml does not run /bootstrap-admin"
     grep -qF "$ADMIN_SECRET" "$WORK_DIR/bootstrap.yaml" ||
-        die "$K8S_DIR/bootstrap-admin-job.yaml does not read the Secret $ADMIN_SECRET (design.md §9 item 11)"
+        die "$K8S_DIR/bootstrap-admin-job.yaml does not read the Secret $ADMIN_SECRET"
     render "$WORK_DIR/migration.yaml" "-$DEPLOY_ID" migration-job.yaml
     grep -qF "$MIGRATIONS_CONFIGMAP" "$WORK_DIR/migration.yaml" ||
-        die "$K8S_DIR/migration-job.yaml does not mount the ConfigMap $MIGRATIONS_CONFIGMAP (design.md §9 item 10)"
+        die "$K8S_DIR/migration-job.yaml does not mount the ConfigMap $MIGRATIONS_CONFIGMAP"
     for job in "$MIGRATION_JOB:$WORK_DIR/migration.yaml" "$BOOTSTRAP_JOB:$WORK_DIR/bootstrap.yaml"; do
         grep -qE "^  name: ${job%%:*}\$" "${job#*:}" ||
-            die "the rendered Job is not named ${job%%:*} — check the base Job names (design.md §9 items 10-11)"
+            die "the rendered Job is not named ${job%%:*} — check the base Job names"
     done
-    log "contract ok — image $IMAGE, environment $DEPLOY_ID"
+    if [[ -n ${DEPLOY_RENDER_DIR:-} ]]; then
+        mkdir -p "$DEPLOY_RENDER_DIR"
+        cp "$WORK_DIR/app.yaml" "$WORK_DIR/migration.yaml" "$WORK_DIR/bootstrap.yaml" "$DEPLOY_RENDER_DIR/"
+    fi
+    log "contract ok — $DEPLOY_ENV: namespace $NAMESPACE, nodePort $NODE_PORT, image $IMAGE, run $DEPLOY_ID"
 }
 
-stage_infra() {
-    require_tools terraform kubectl jq
-    require_env POSTGRES_PASSWORD
-    export TF_VAR_postgres_password=$POSTGRES_PASSWORD
-    tf_init
-    tf apply -auto-approve -input=false -json | tf_messages
-    use_cluster
-
-    log "waiting for Postgres to accept connections (up to ${POSTGRES_READY_TIMEOUT}s)"
-    kc rollout status statefulset/postgres --timeout="${POSTGRES_READY_TIMEOUT}s"
-    local start=$SECONDS
-    # TCP on 127.0.0.1: the official image's first start listens on the socket only, while
-    # it initializes, so a socket check would pass too early.
-    until kc exec statefulset/postgres -- pg_isready -q -h 127.0.0.1 -p 5432 >/dev/null 2>&1; do
-        ((SECONDS - start < POSTGRES_READY_TIMEOUT)) ||
-            die "Postgres did not accept connections within ${POSTGRES_READY_TIMEOUT}s"
-        sleep 2
-    done
-    log "Postgres is ready"
+stage_kubeconfig() {
+    if [[ -z ${EKS_CLUSTER_NAME:-} ]]; then
+        log "no EKS_CLUSTER_NAME — the stages use KUBE_CONTEXT from the current kubeconfig"
+        return 0
+    fi
+    require_tools aws kubectl
+    require_env AWS_REGION
+    mkdir -p "$(dirname "$DEPLOY_KUBECONFIG")"
+    aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" \
+        --kubeconfig "$DEPLOY_KUBECONFIG" >/dev/null ||
+        die "aws eks update-kubeconfig failed (cluster name, region, or expired Learner Lab credentials?)"
+    KUBECONFIG=$DEPLOY_KUBECONFIG kubectl version --request-timeout=20s >/dev/null ||
+        die "the cluster $EKS_CLUSTER_NAME is not reachable with the generated kubeconfig"
+    log "kubeconfig for $EKS_CLUSTER_NAME written (not part of the evidence)"
 }
 
 stage_config() {
-    require_tools kubectl terraform
-    require_env POSTGRES_PASSWORD JWT_SECRET EXTERNAL_NOTIFICATION_SECRET \
+    require_tools kubectl
+    load_secrets
+    require_env DATABASE_URL JWT_SECRET EXTERNAL_NOTIFICATION_SECRET \
         EXTERNAL_STATUS_UPDATE_SECRET ADMIN_EMAIL ADMIN_PASSWORD
-    check_simulation_allowed
     use_cluster
+    ensure_namespace
 
-    # Identifies the environment without touching what Terraform owns (annotating its
-    # Namespace would be undone by the next terraform apply).
+    # Identifies the run without touching what Terraform owns (annotating its Namespace
+    # would be undone by the next terraform apply).
     kc create configmap "$DEPLOY_INFO_CONFIGMAP" --dry-run=client -o yaml \
-        --from-literal=deploy-id="$DEPLOY_ID" --from-literal=ephemeral="$DEPLOY_EPHEMERAL" \
+        --from-literal=deploy-id="$DEPLOY_ID" --from-literal=environment="$DEPLOY_ENV" \
         --from-literal=commit-sha="$DEPLOY_COMMIT" --from-literal=image="${IMAGE:-}" \
         --from-literal=run-url="$(run_url)" --from-literal=configured-at="$(date -u +%Y-%m-%dT%H:%M:%SZ)" |
         apply_server_side -f -
@@ -472,7 +553,7 @@ stage_config() {
     # One file per key (mode 0600): values never appear on a command line.
     local api_dir=$WORK_DIR/api-secret admin_dir=$WORK_DIR/admin-secret
     mkdir -p "$api_dir" "$admin_dir"
-    database_url >"$api_dir/DATABASE_URL"
+    printf '%s' "$DATABASE_URL" >"$api_dir/DATABASE_URL"
     printf '%s' "$JWT_SECRET" >"$api_dir/JWT_SECRET"
     printf '%s' "$EXTERNAL_NOTIFICATION_SECRET" >"$api_dir/EXTERNAL_NOTIFICATION_SECRET"
     printf '%s' "$EXTERNAL_STATUS_UPDATE_SECRET" >"$api_dir/EXTERNAL_STATUS_UPDATE_SECRET"
@@ -480,6 +561,17 @@ stage_config() {
         require_env RESEND_FROM_EMAIL
         printf '%s' "$RESEND_API_KEY" >"$api_dir/RESEND_API_KEY"
         printf '%s' "$RESEND_FROM_EMAIL" >"$api_dir/RESEND_FROM_EMAIL"
+    fi
+    # Traces (D8, specs/observability/ BR4): off unless an endpoint or the New Relic key is
+    # given. The endpoint lives here, next to its key, and never in the ConfigMap.
+    if [[ -n ${NEW_RELIC_LICENSE_KEY:-} || -n ${OTEL_EXPORTER_OTLP_ENDPOINT:-} ]]; then
+        printf '%s' "${OTEL_EXPORTER_OTLP_ENDPOINT:-$DEFAULT_OTLP_ENDPOINT}" >"$api_dir/OTEL_EXPORTER_OTLP_ENDPOINT"
+        if [[ -n ${NEW_RELIC_LICENSE_KEY:-} ]]; then
+            printf 'api-key=%s' "$NEW_RELIC_LICENSE_KEY" >"$api_dir/OTEL_EXPORTER_OTLP_HEADERS"
+        fi
+        log "tracing enabled (OTLP endpoint set in the API Secret)"
+    else
+        log "no NEW_RELIC_LICENSE_KEY/OTEL_EXPORTER_OTLP_ENDPOINT — tracing stays off"
     fi
     kc create secret generic "$API_SECRET" --from-file="$api_dir" --dry-run=client -o yaml |
         apply_server_side -f -
@@ -496,13 +588,6 @@ stage_config() {
     local migrations_dir=$WORK_DIR/migrations
     mkdir -p "$migrations_dir"
     cp migrations/*.sql "$migrations_dir/"
-    if [[ ${SIMULATE_MIGRATION_FAILURE:-false} == true ]]; then
-        log "SIMULATE_MIGRATION_FAILURE: adding $SIMULATED_FAILURE_FILE to this run's ConfigMap only"
-        cat >"$migrations_dir/$SIMULATED_FAILURE_FILE" <<'SQL'
--- Injected by scripts/deploy.sh for the FP-36 controlled-failure run. Never committed.
-DO $$ BEGIN RAISE EXCEPTION 'FP-36 simulated migration failure (workflow_dispatch input)'; END $$;
-SQL
-    fi
     kc create configmap "$MIGRATIONS_CONFIGMAP" --from-file="$migrations_dir" --dry-run=client -o yaml |
         apply_server_side -f -
 
@@ -522,7 +607,7 @@ SQL
 }
 
 stage_migrate() {
-    require_tools kubectl terraform
+    require_tools kubectl
     use_cluster
     render "$WORK_DIR/migration.yaml" "-$DEPLOY_ID" migration-job.yaml
     kubectl create -f "$WORK_DIR/migration.yaml"
@@ -534,7 +619,7 @@ stage_migrate() {
 }
 
 stage_bootstrap() {
-    require_tools kubectl terraform
+    require_tools kubectl
     validate_image
     use_cluster
     render "$WORK_DIR/bootstrap.yaml" "-$DEPLOY_ID" bootstrap-admin-job.yaml
@@ -548,15 +633,12 @@ stage_bootstrap() {
 }
 
 stage_rollout() {
-    require_tools kubectl terraform
+    require_tools kubectl
     validate_image
     use_cluster
-    local files=$ROLLOUT_FILES images
-    if [[ -f $K8S_DIR/configmap.yaml ]]; then
-        files="configmap.yaml $files"
-    fi
-    # shellcheck disable=SC2086 # files is a list
-    render "$WORK_DIR/app.yaml" "" $files
+    local images
+    # shellcheck disable=SC2086 # ROLLOUT_FILES is a list
+    render "$WORK_DIR/app.yaml" "" $ROLLOUT_FILES
     expect_api_image "$WORK_DIR/app.yaml" "$K8S_DIR/deployment.yaml"
     apply_server_side -f "$WORK_DIR/app.yaml"
     if ! kc rollout status "deployment/$DEPLOYMENT" --timeout="${ROLLOUT_TIMEOUT}s"; then
@@ -569,7 +651,8 @@ stage_rollout() {
 }
 
 stage_smoke() {
-    require_tools kubectl terraform curl
+    require_tools kubectl curl
+    load_secrets
     require_env ADMIN_EMAIL ADMIN_PASSWORD
     use_cluster
     mkdir -p "$EVIDENCE_DIR"
@@ -583,12 +666,16 @@ stage_smoke() {
 }
 
 # Collects what happened, sanitizes it, and refuses to leave evidence behind if a
-# credential survived. A missing cluster (a run that failed early) is reported, not fatal.
+# credential survived. An unreachable cluster (a run that failed early) is reported, not
+# fatal. The credentials are loaded (best effort) only so they can be redacted.
 stage_evidence() {
     mkdir -p "$EVIDENCE_DIR"
-    local dir=$EVIDENCE_DIR reachable=false path selector job file leaks
-    if path=$(tf_output kubeconfig_path) && [[ -f $path ]]; then
-        export KUBECONFIG=$path
+    local dir=$EVIDENCE_DIR reachable=false selector job file leaks
+    if (load_secrets >/dev/null 2>&1); then
+        load_secrets >/dev/null 2>&1
+    fi
+    if (use_cluster >/dev/null 2>&1); then
+        use_cluster >/dev/null 2>&1
         kubectl version --request-timeout=10s >/dev/null 2>&1 && reachable=true
     fi
 
@@ -596,7 +683,7 @@ stage_evidence() {
         {
             kubectl get nodes -o wide
             echo
-            kc get jobs,pods,deployments,replicasets,services,hpa,pvc,configmaps,statefulsets -o wide
+            kc get jobs,pods,deployments,replicasets,services,hpa,configmaps -o wide
             echo
             echo "Secrets (names and types only):"
             kc get secrets -o custom-columns=NAME:.metadata.name,TYPE:.type
@@ -620,7 +707,7 @@ stage_evidence() {
         fi
         kc get events --sort-by=.lastTimestamp >"$dir/events.txt" 2>&1 || true
     else
-        echo "cluster not reachable (not created, or already destroyed) - nothing collected from it" >"$dir/cluster.txt"
+        echo "cluster not reachable - nothing collected from it" >"$dir/cluster.txt"
     fi
 
     write_summary "$reachable"
@@ -668,17 +755,18 @@ write_summary() {
         echo
         echo "| Item | Value |"
         echo "| --- | --- |"
-        echo "| Environment | \`$DEPLOY_ID\` (ephemeral: $DEPLOY_EPHEMERAL) |"
+        echo "| Environment | \`$DEPLOY_ENV\` (namespace \`$NAMESPACE\`, nodePort $NODE_PORT) |"
+        echo "| Cluster | ${EKS_CLUSTER_NAME:-${KUBE_CONTEXT:-not set}} |"
+        echo "| Secrets source | $SECRETS_SOURCE |"
         echo "| Commit | \`$DEPLOY_COMMIT\` |"
         echo "| Image (deployed reference) | \`${IMAGE:-not set}\` |"
         echo "| Image id resolved by the API pods | \`${image_ids:-none}\` |"
-        echo "| Simulated migration failure | ${SIMULATE_MIGRATION_FAILURE:-false} |"
         if $reachable; then
             echo "| Migration Job | \`$MIGRATION_JOB\`: $(job_state "$MIGRATION_JOB") |"
             echo "| Bootstrap Job | \`$BOOTSTRAP_JOB\`: $(job_state "$BOOTSTRAP_JOB") |"
             echo "| Deployment | $deployment |"
         else
-            echo "| Cluster | not reachable |"
+            echo "| Cluster reachable | no |"
         fi
         if [[ -n $run_url ]]; then
             echo "| Run | $run_url |"
@@ -705,42 +793,24 @@ write_summary() {
     } >"$summary"
 }
 
-stage_destroy() {
-    if ! compgen -G "$INFRA_DIR/*.tf" >/dev/null; then
-        log "no $INFRA_DIR/*.tf — nothing to destroy"
-        return 0
-    fi
-    require_tools terraform jq
-    tf_init
-    if [[ -z $(tf state list 2>/dev/null) ]]; then
-        log "no Terraform state — nothing to destroy"
-        return 0
-    fi
-    if [[ $DEPLOY_EPHEMERAL != true && ${DEPLOY_CONFIRM_DESTROY:-} != yes ]]; then
-        die "this destroys the cluster and its database — run again with DEPLOY_CONFIRM_DESTROY=yes"
-    fi
-    require_env POSTGRES_PASSWORD
-    export TF_VAR_postgres_password=$POSTGRES_PASSWORD
-    tf destroy -auto-approve -input=false -json | tf_messages
-}
-
-# The demonstration environment: every stage, each in its own process like the CI steps.
-# Evidence is collected whatever happens; nothing is destroyed.
+# Every stage, each in its own process like the CI steps. Evidence is collected whatever
+# happens. Nothing is ever destroyed: the environment belongs to the infrastructure
+# repositories.
 stage_up() {
     local stage
-    for stage in check infra config migrate bootstrap rollout smoke; do
+    for stage in check kubeconfig config migrate bootstrap rollout smoke; do
         if ! "$SELF" "$stage"; then
             "$SELF" evidence || true
             die "stage $stage failed — evidence in $EVIDENCE_DIR"
         fi
     done
     "$SELF" evidence
-    log "environment $DEPLOY_ID is up (it stays up). Reach the API with:"
-    log "  KUBECONFIG=$(tf_output kubeconfig_path) kubectl -n $NAMESPACE port-forward svc/$SERVICE 8080:8080"
+    log "environment $DEPLOY_ENV is up in namespace $NAMESPACE. Reach the API with:"
+    log "  kubectl -n $NAMESPACE port-forward svc/$SERVICE 8080:8080"
 }
 
 case ${1:-} in
-check | infra | config | migrate | bootstrap | rollout | smoke | evidence | destroy)
+check | kubeconfig | config | migrate | bootstrap | rollout | smoke | evidence)
     run_stage "$1"
     ;;
 up)

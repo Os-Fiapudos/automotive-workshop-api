@@ -1,7 +1,8 @@
 #!/bin/sh
-# Authenticated smoke test for a deployed API (specs/ci-cd-pipeline/ BR8, design.md §8):
-#   health -> a protected route refuses a missing token -> login -> /auth/me ->
-#   a protected, database-backed listing.
+# Authenticated smoke test for a deployed API (specs/ci-cd-pipeline/ BR8, design.md §8;
+# specs/cloud-deployment/ BR10):
+#   health -> readiness (database reachable) -> API documentation -> a protected route
+#   refuses a missing token -> login -> /auth/me -> a protected, database-backed listing.
 # /health alone proves neither the schema nor the authorization, hence the rest.
 # Read-only: just as safe against the demonstration environment as against CI's.
 #
@@ -85,6 +86,12 @@ while :; do
 done
 check "GET /health" 200 "$status"
 
+status=$(request GET /ready)
+check "GET /ready" 200 "$status"
+
+status=$(request GET /docs/openapi.yaml)
+check "GET /docs/openapi.yaml" 200 "$status"
+
 status=$(request GET /api/v1/auth/me)
 check "GET /api/v1/auth/me without a token" 401 "$status"
 
@@ -106,4 +113,4 @@ check "GET /api/v1/services" 200 "$status"
 grep -q '"items"[[:space:]]*:[[:space:]]*\[' "$body_file" ||
 	fail "GET /api/v1/services -> no items array in the response"
 
-echo "smoke ok - health, authorization, login, /auth/me and a protected listing"
+echo "smoke ok - health, readiness, docs, authorization, login, /auth/me and a protected listing"
