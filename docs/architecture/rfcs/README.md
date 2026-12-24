@@ -10,3 +10,6 @@ finalizadas no F3-14. A origem de cada decisão (D1–D21) está em
 | [RFC-002](rfc-002-banco-de-dados.md) | Banco de dados gerenciado | D7, D12 |
 | [RFC-003](rfc-003-autenticacao-por-cpf.md) | Autenticação por CPF/CNPJ | D3, D4, D19, D20 |
 | [RFC-004](rfc-004-observabilidade.md) | Observabilidade e monitoramento | D8, D10, D16, D18, D21 |
+
+Diagramas de componentes e de sequência (R15/R16): [`../diagramas.md`](../diagramas.md).
+Justificativa do banco e diagrama ER (R19): [`../banco-de-dados.md`](../banco-de-dados.md).

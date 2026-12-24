@@ -314,10 +314,10 @@ job will go red — correctly, since the binary being built does carry the unpat
 |----|------|---------------|-------------------------------|
 | ~~R1~~ | ~~DEP-01, DEP-02 unpatched~~ | **Resolved 2026-08-24** by the Go 1.25 upgrade (§6.1) | None — both modules are on fixed versions |
 | ~~R2~~ | ~~26 standard-library vulnerabilities (STD-01)~~ | **Resolved 2026-08-24** by the Go 1.25 upgrade (§6.1) | Residual only as toolchain drift: the CI job goes red between a Go security release and its availability in `setup-go`, which is the correct signal |
-| R3 | `sslmode=disable` (CFG-01) | The repository configures only the local environment | Credentials and query traffic in clear text if the setting reaches a deployed environment |
+| R3 | `sslmode=disable` (CFG-01) | The repository configures only the local environment. **Phase 3**: the deployed `DATABASE_URL`s use `sslmode=require` and RDS enforces TLS (`rds.force_ssl=1`, `automotive-workshop-infra-db`) | Local only — credentials and query traffic in clear text if the local setting were copied to a deployed environment |
 | R4 | Development credentials versioned (CFG-02) | Documented dev-only fixtures; tests need deterministic credentials | Account takeover if the same values are ever reused outside local development |
-| R5 | Customer and order-creation routes unauthenticated (ARCH-01) | Open decision, `CLAUDE.md` §17.2 | Personal data readable and writable without authentication |
-| R6 | No role-based authorization (ARCH-01) | Not specified for the MVP, `CLAUDE.md` §13 | Any valid token performs any administrative operation |
+| ~~R5~~ | ~~Customer and order-creation routes unauthenticated (ARCH-01)~~ | **Resolved 2026-08-26** (VULN-01/VULN-02, `CLAUDE.md` §1): both are wrapped in `RequireAuth` | None |
+| R6 | ~~No role-based authorization~~ → no permissions among administrators (ARCH-01) | **Partly resolved in Phase 3** (ADR-001): tokens carry `role`; admin routes reject customer tokens and `/api/v1/customer/me*` rejects admin tokens (403), returning only the token subject's own data | Any `admin` token still performs any administrative operation |
 | R7 | No migration tool | Out of scope; `CLAUDE.md` §14 records it as undefined | `docs/data-model/schema.sql` is entirely `CREATE TABLE IF NOT EXISTS`, so it cannot alter an existing database. Observed in practice during this analysis: a local volume missing `service_order_tracking_tokens` and the `quotes.version` / `sent_at` / `sent_version` columns produced 52 integration-test failures. CI is unaffected (fresh database per run); shared environments would silently drift |
 | R8 | Two competing error envelopes (`httpx` vs `apierror`) | Open decision, `CLAUDE.md` §17.1 | Inconsistent error contract across features. No data exposure — both envelopes were verified to emit generic messages |
 
@@ -325,6 +325,42 @@ job will go red — correctly, since the binary being built does carry the unpat
 Go to 1.25 removed all 28 reachable vulnerabilities in one change. **R5 is now the highest
 open risk**: it is the only remaining finding that exposes personal data with no attacker
 sophistication at all.
+
+## 7.1 Phase 3 addendum (2026-12-24)
+
+Scans re-run on branch `feature/fase-3-implementacao` with `GOTOOLCHAIN=go1.26.12` (the patch
+CI's `check-latest: true` resolves to) via `scripts/security-scan.sh`:
+
+| Tool | Result |
+| --- | --- |
+| `govulncheck` v1.7.0 | **No vulnerabilities found** (0 findings, `security/govulncheck.json`). Under a local go1.27.4 toolchain it lists 6 standard-library advisories fixed in 1.26.12/1.27.5 — the toolchain-drift case described in §6.1, not a code finding. |
+| `gosec` v2.28.0 | **0 issues** in 137 files / 12,396 lines (2 pre-existing `#nosec`). |
+
+Changes with security relevance:
+
+- **New dependencies**: OpenTelemetry Go `v1.48.0` (`otel`, `otel/sdk`, `otel/trace`,
+  `otlptracehttp`) and `otelhttp` `v0.73.0`; all `go 1.26`-compatible. The same change raised
+  `golang.org/x/net` to `v0.64.0` (fixes GO-2026-7051 and GO-2026-7052)
+  and `golang.org/x/crypto` to `v0.60.0`.
+- **Authorization** (R6 above): role claim validated on every request; `Verify` also rejects
+  tokens without `exp` or with an unknown role. The customer routes derive the customer from
+  the token subject only and answer 404 for another customer's order (no enumeration).
+  Covered by `internal/handlers_test/customer_auth_test.go`.
+- **Customer login** (separate repository, `automotive-workshop-lambda-auth`): invalid
+  document → 400; unknown and inactive customer → the same 401 body (no account
+  enumeration, D20); 1 KiB request body limit; the CPF/CNPJ is never logged; the database
+  user is read-only and limited to `SELECT` on `customers`.
+- **Logs**: every log line is structured JSON (`log/slog`); the `X-Correlation-ID` header is
+  accepted only when it matches `[A-Za-z0-9._:-]{1,128}` (otherwise replaced), so a client
+  cannot inject content into logs through it. RNF08 still holds: no password, hash, token,
+  document or e-mail in logs (`sensitive_data_test.go` unchanged and passing).
+- **Swagger UI at `/docs`**: assets pinned by version with Subresource Integrity, a
+  `default-src 'none'` Content-Security-Policy and no inline script.
+- **Cloud secrets**: generated by Terraform (`random_password`) into AWS Secrets Manager and
+  read by the deploy without ever being printed; the API Gateway access log records no body,
+  header or query string. The Terraform states hold those values, so the S3 state bucket is
+  private, encrypted and versioned (`scripts/bootstrap-state.sh` in
+  `automotive-workshop-infra-k8s`).
 
 ## 8. Secrets review (AC11)
 

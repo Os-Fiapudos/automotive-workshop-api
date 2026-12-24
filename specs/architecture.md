@@ -33,6 +33,12 @@ usage, tracking, the Clean Architecture refactor) and by decision 22; the number
 below were written for `auth`, `customer`, `vehicle`, and `servicecatalog` and have not been
 rewritten for them.
 
+> **Addendum (Phase 3)**: the binary also serves `GET /ready` (readiness, DB ping),
+> `GET /docs` (Swagger UI) and the customer self-service routes `/api/v1/customer/me*`
+> (`role=customer`), and every pre-existing JWT route now requires `role=admin`. The
+> customer login runs outside this binary (`automotive-workshop-lambda-auth`). See
+> decision 23 in §10.
+
 > **Addendum (`specs/service-order-tracking/`)**: a fifth implemented feature exists beyond
 > the four described below — `service-order-tracking`
 > (`internal/features/service-order-tracking/`, Go package `servicetracking`), the
@@ -222,13 +228,15 @@ depends on another's current state.
 | `user` feature | `internal/features/user/` | Not implemented — only `doc.go` declaring the package (placeholder for a future feature; unrelated to auth's `users` table). |
 | `features` package (root) | `internal/features/doc.go` | Not implemented — only a package comment. |
 | Shared: `database` | `internal/shared/database/` | Implemented — `NewPool` builds and pings a `pgxpool.Pool` from a `postgres://` URL. Used by every feature's repositories. Also the Postgres adapter for money (2026-10-20): `NumericFromCents`/`CentsFromNumeric`/`ScanCents` convert `money.Cents` to and from NUMERIC(12,2) without float64. (Consolidated from two independent implementations, `NewPool` and `Connect`, that each branch introduced — see §10.) |
-| Shared: `token` | `internal/shared/token/` | Implemented — `Manager` issues and verifies HS256 JWTs (`golang-jwt/jwt/v5`). Unit-tested (`token_test.go`), including alg-confusion regression coverage. |
-| Shared: `middleware` | `internal/shared/middleware/` | Implemented — `RequireAuth` extracts and verifies the `Authorization: Bearer` header, injects the user id into the request context, or responds 401. Unit-tested (`auth_test.go`). |
+| Shared: `token` | `internal/shared/token/` | Implemented — `Manager` issues and verifies HS256 JWTs (`golang-jwt/jwt/v5`). Since Phase 3 (ADR-001, `specs/cpf-authentication/`) every token carries `role` (`admin` \| `customer`); `Verify` requires `exp` and a known role and returns `Claims{Subject, Role}`. The API only issues `admin` tokens; `customer` tokens come from the `automotive-workshop-lambda-auth` repository with the same `JWT_SECRET`. Unit-tested (`token_test.go`), including alg-confusion regression coverage. |
+| Shared: `middleware` | `internal/shared/middleware/` | Implemented — `RequireAuth` extracts and verifies the `Authorization: Bearer` header, injects the subject and role into the request context, or responds 401; `RequireRole`/`RequireAuthWithRole` answer 403 (`httpx`, code `FORBIDDEN`) for a valid token with the wrong role. `cmd/api` wraps admin routes with `RequireAuthWithRole(tokens, RoleAdmin)` and `/api/v1/customer/me*` with `RoleCustomer`. Unit-tested (`auth_test.go`). |
+| Shared: `observability` | `internal/shared/observability/` | Implemented (Phase 3, `specs/observability/`) — JSON `slog` logger whose records carry `service`, `environment`, `correlation_id`, `trace_id`, `span_id`; `HTTPMiddleware` (correlation id in/out, one `http.request` log per request with route/status/duration, span renamed to `METHOD /route`); OpenTelemetry tracing over OTLP/HTTP (`SetupTracing`, off without `OTEL_EXPORTER_OTLP_ENDPOINT`; `WrapHandler` = `otelhttp`); `ReadinessHandler` for `GET /ready` (DB ping, 200/503). |
+| Shared: `apidocs` | `internal/shared/apidocs/` | Implemented (Phase 3, D17) — serves Swagger UI 5.33.1 at `GET /docs` (assets from jsDelivr with SRI, strict CSP, no inline script) and the spec at `GET /docs/openapi.yaml`, read once from `OPENAPI_SPEC_PATH` (the image ships `docs/api/openapi.yaml`). |
 | Shared: `httpx` | `internal/shared/httpx/` | Implemented — `JSON`/`Error` helpers producing `{"error":{"code","message"}}`. `Error` is used by `auth` and `middleware`; `JSON` is also the success-response writer of `servicecatalog`. Unit-tested (`respond_test.go`). See §8 re: overlap with `apierror`. |
 | Shared: `apierror` | `internal/shared/apierror/` | Implemented — the JSON error envelope and HTTP status mapping used by `customer`, `vehicle`, and `servicecatalog` (`{"error":{"code","message","details"?}}`). See §8 re: overlap with `httpx`. |
 | Shared: `document` | `internal/shared/document/` | Implemented — CPF/CNPJ normalize/detect-type/validate (check-digit algorithm, no third-party library), including the alphanumeric CNPJ format. |
 | Shared: `money` | `internal/shared/money/` | Implemented (2026-10-20, `specs/monetary-value-precision/`) - `Cents` (int64 cents), the type of every price and total in `servicecatalog`, `product` and `service-order`: exact JSON parse/format (same wire text as the old float64 fields; more than two decimal places or beyond NUMERIC(12,2) rejected, never rounded) and bounded `MulQuantity`/`Add`/`Sum`. Standard library only, so domain types holding it do not depend on pgx. Unit-tested (`money_test.go`). |
-| Shared: `config` | `internal/shared/config/` | Implemented — reads `DATABASE_URL`, `JWT_SECRET`, `JWT_TTL`, `PORT` from the environment. |
+| Shared: `config` | `internal/shared/config/` | Implemented — reads `DATABASE_URL`, `JWT_SECRET`, `JWT_TTL`, `PORT` from the environment; `LoadLogging` reads `APP_ENV`/`LOG_LEVEL` before anything else, so even a configuration error is logged as JSON. |
 | Handler/integration tests | `internal/handlers_test/` | Implemented — `auth_test.go`, `customer_test.go`, `vehicle_test.go`, and `service_catalog_test.go`, each driving real HTTP against a real Postgres, each independently skipping (not failing) without `DATABASE_URL`/a reachable database. |
 | Database schema | `docs/data-model/schema.sql` | Implemented as plain SQL; consumed by every feature's repository (`users` table for auth, `customers` table — with its `document_type`/`status` columns/enums — for Customer Management, `vehicles` table — with its new `status` column/enum — for Vehicle Management, `services` — with the `active` flag and `GENERATED BY DEFAULT` code added by the catalog — for the service catalog). |
 | Schema migrations | `migrations/`, `scripts/migrate.sh` | Implemented (FP-33): `golang-migrate` `v4.20.1` run from its container image (not a Go dependency). `0001_init` is the Fase 1 baseline with a guard against existing schemas; later files are incremental. Applied by the Compose `migrate` service, CI (`coverage` job), and the Kubernetes migration Job (FP-34); `scripts/migrate.sh baseline` adopts an existing database after a backup and a schema-equivalence proof. See `specs/database-migrations/`. |
@@ -236,10 +244,10 @@ depends on another's current state.
 | Domain model | `docs/data-model/entities.md` | Domain documentation for all entities, now including `User` and the `Service.active` field. `Customer`, `Vehicle`, `User`, and `Service` are the only entities with a corresponding Go implementation. |
 | API documentation | `docs/api/openapi.yaml` | Implemented for the Customer Management and Vehicle Management endpoints (schemas, pagination, error envelope, `bearerAuth` security scheme for Vehicle Management). The auth and service catalog endpoints are not documented here — `specs/auth/requirements.md` and `specs/service-catalog/requirements.md` both scoped RNF10 out as a separate future feature. |
 | Local environment | `docker-compose.yml`, `Dockerfile`, `.dockerignore`, `scripts/smoke.sh` | Implemented — orchestrates `db` (Postgres), the one-shot `migrate` and `seed` (FP-33), `api`, `adminer`, `swagger-ui` and `n8n` (FP-30); `api` requires `JWT_SECRET`, `EXTERNAL_NOTIFICATION_SECRET` and `EXTERNAL_STATUS_UPDATE_SECRET` (fails fast via compose variable substitution if unset). Since FP-32 (2026-10-19, `specs/containerization/`) the image runs on `alpine:3.24` as non-root UID/GID `10001` with a `HEALTHCHECK` on `/health`, built from an allowlist `.dockerignore`; helper images are pinned; `make smoke` checks health, login and an authenticated service-order opening/query. |
-| Infrastructure as code | `infra/` (Terraform) | Implemented (FP-35, 2026-10-25, `specs/infrastructure-provisioning/`): one Terraform root, local backend, creating a single-node `kind` cluster, `metrics-server` (Helm) and the `automotive-workshop` namespace (Pod Security `restricted`), plus Postgres 16 as a `StatefulSet` `postgres` with a PVC and a headless `Service`. Outputs `kubeconfig_path` and `postgres_database_url_template` feed the deploy (FP-36 contract). Tooling only - Terraform, `kind` and `kubectl` are not Go dependencies. |
-| Kubernetes manifests | `k8s/`, `scripts/k8s-evidence.sh` | Implemented (FP-34, 2026-10-25, `specs/kubernetes-deployment/`): the API `Deployment` (no `replicas` - owned by the HPA; restricted security context; probes on `/health`), `ClusterIP` `Service`, `ConfigMap`, `autoscaling/v2` HPA (2-8, CPU 70 % / memory 80 %), the migration and `/bootstrap-admin` `Job`s, a `Secret` key template (never applied) and an in-cluster load generator. Applied in order by the deploy, never wholesale; `scripts/k8s-evidence.sh` records HPA scaling, pod recovery and database persistence. |
-| IaC validation | `.github/workflows/iac.yml`, `scripts/iac-validate.sh` | Implemented (FP-34/FP-35): on changes to `infra/**`/`k8s/**`, `terraform fmt`/`validate`, a render of `/k8s` identical to FP-36's deploy (kustomize image tag + digest, `Job` name suffix) validated with `kubeconform -strict`, repository rules, and `shellcheck`. Separate from `ci.yml`, which FP-36 owns. |
-| CI/CD | `.github/workflows/ci.yml`, `scripts/deploy.sh`, `scripts/deploy-smoke.sh` | Implemented. Every push/PR: `build` (build/vet/test), `coverage` (Postgres built by the migrations + seed, RNF06 gate), `migrations` (`scripts/migrate.sh verify`), `security` (`govulncheck`, `gosec`) and `image` (build, no push). A push to `main` or a manual run adds `publish` (GHCR, `name:<sha>@<digest>`) and `deploy` (FP-36): an ephemeral `kind` cluster inside the runner created by `/infra` Terraform, the migration `Job` (must complete before anything is rolled out), the `/bootstrap-admin` `Job`, the `/k8s` rollout, an authenticated smoke test, sanitized evidence and `terraform destroy`. The same script builds the demonstration environment on a developer machine. See `specs/ci-cd-pipeline/`. |
+| Infrastructure as code | — (removed in Phase 3, D14) | **Removed** from this repository (history at `4a76d16`); the cloud infrastructure lives in `automotive-workshop-infra-k8s` (VPC, EKS, namespaces, metrics-server, app secrets, API Gateway/NLB, New Relic) and `automotive-workshop-infra-db` (RDS PostgreSQL 16) — `specs/cloud-deployment/`. What it was: implemented (FP-35, 2026-10-25, `specs/infrastructure-provisioning/`): one Terraform root, local backend, creating a single-node `kind` cluster, `metrics-server` (Helm) and the `automotive-workshop` namespace (Pod Security `restricted`), plus Postgres 16 as a `StatefulSet` `postgres` with a PVC and a headless `Service`. Outputs `kubeconfig_path` and `postgres_database_url_template` feed the deploy (FP-36 contract). Tooling only - Terraform, `kind` and `kubectl` are not Go dependencies. |
+| Kubernetes manifests | `k8s/`, `scripts/k8s-evidence.sh` | Implemented (FP-34, 2026-10-25, `specs/kubernetes-deployment/`): the API `Deployment` (no `replicas` - owned by the HPA; restricted security context; startup/liveness on `/health`, readiness on `/ready` since Phase 3), `NodePort` `Service` (Phase 3: 30080 homologação / 30081 produção, the NLB target), `ConfigMap`, `autoscaling/v2` HPA (2-8, CPU 70 % / memory 80 %), the migration and `/bootstrap-admin` `Job`s, a `Secret` key template (never applied) and an in-cluster load generator. Applied in order by the deploy, never wholesale; `scripts/k8s-evidence.sh` records HPA scaling and pod recovery (the database-persistence check left with the in-cluster Postgres in Phase 3). |
+| IaC validation | `.github/workflows/iac.yml`, `scripts/iac-validate.sh` | Implemented (FP-34; Terraform part removed in Phase 3): the `homologacao` and `producao` renders of `/k8s` produced by `scripts/deploy.sh check` (kustomize image tag + digest, namespace, NodePort, `APP_ENV`, `Job` name suffix) validated with `kubeconform -strict` (Kubernetes 1.35), repository rules, and `shellcheck` on the deploy scripts. Separate from `ci.yml`. |
+| CI/CD | `.github/workflows/ci.yml`, `scripts/deploy.sh`, `scripts/deploy-smoke.sh` | Implemented. Every push/PR: `build` (build/vet/test), `coverage` (Postgres built by the migrations + seed, RNF06 gate), `migrations` (`scripts/migrate.sh verify`), `security` (`govulncheck`, `gosec`) and `image` (build, no push). Since Phase 3 (`specs/cloud-deployment/`), a push to `develop` or `main` (or a manual run) adds `publish` (GHCR, `name:<sha>@<digest>`) and, only when the repository variable `CLOUD_DEPLOY_ENABLED` is `true`, `deploy` to the branch's persistent EKS environment (`develop` → `homologacao`, `main` → `producao`, GitHub Environments with the AWS Academy credentials): kubeconfig, secrets from Secrets Manager, the migration `Job` (must complete before anything is rolled out), the `/bootstrap-admin` `Job`, the `/k8s` rollout, an authenticated smoke test (`/health`, `/ready`, `/docs/openapi.yaml`, login, protected route) and sanitized evidence — no Terraform, no destroy. Until then a `deploy-skipped` job records it. See `specs/ci-cd-pipeline/` and `specs/cloud-deployment/`. |
 
 ## 3. Responsibilities
 
@@ -737,8 +745,35 @@ their source:
     extraction: slices share the database — `service-order` reads `customers`, `vehicles`,
     `products` and `services` and writes `stock_movements` through its own SQL.
 
-Any architectural decision outside this list (linter beyond
-`gofmt`/`go vet`, authorization/roles, refresh tokens, OpenAPI/Swagger documentation for
-auth and the service catalog, external integrations) **has not been made yet in code** and
-should be treated as **"To be defined"** until resolved by a specification in
-`specs/<feature>/design.md`.
+23. **Phase 3: roles, observability and deployment to an existing cloud cluster**
+    (2026-12, decisions D1–D21 in `docs/project/PLANO_FASE_3.md` §6.4, RFC-001..004 and
+    ADR-001..004 in `docs/architecture/`).
+    - *Roles in the JWT* (ADR-001, `specs/cpf-authentication/`): `admin` for every
+      pre-existing protected route, `customer` for `/api/v1/customer/me*`; 403 on the wrong
+      role. Customer routes take the customer id from the token subject only — the profile is
+      served by `customer.RegisterSelfRoutes`, the orders and quote decision by
+      `service-order/adapter/httpapi.RegisterCustomerRoutes` through
+      `usecase.Queries.ListForCustomer`/`GetDetailForCustomer`/`GetDetailByCodeForCustomer`
+      and `Quotes.DecideQuoteForCustomer`, which answer "not found" for another customer's
+      order. The customer login itself is a separate deployable (`automotive-workshop-lambda-auth`,
+      D19) that shares only `JWT_SECRET` and the `customers` table with the API; it keeps
+      its own copy of the CPF/CNPJ validation because `internal/` cannot be imported across
+      modules.
+    - *Observability* (RFC-004, `specs/observability/`): business signals are a usecase port
+      (`usecase.Signals`, `signals.go`) implemented by `adapter/telemetry` (structured `slog`
+      events), so `domain`/`usecase` stay free of logging/OTel imports
+      (`architecture_test.go` lists `telemetry` as an adapter). HTTP-level failures on the
+      external integration routes (quote decision webhook, n8n status update) and every 409/5xx
+      are emitted by `adapter/httpapi/observe.go`, which reads the error envelope's `code`
+      instead of changing `writeServiceError`. Dashboards and alerts are Terraform in
+      `automotive-workshop-infra-k8s`.
+    - *Deployment* (`specs/cloud-deployment/`, D7/D14): one EKS cluster and one RDS instance,
+      environments separated by namespace, database, database user and secret prefix;
+      `scripts/deploy.sh` deploys to an existing cluster and never provisions or destroys.
+    - `cmd/api/main.go` handles `SIGINT`/`SIGTERM` with a 20 s graceful shutdown and flushes
+      pending spans before exiting.
+
+Any architectural decision outside this list (linter beyond `gofmt`/`go vet`, refresh
+tokens, finer-grained permissions among administrators, a single error envelope) **has not
+been made yet in code** and should be treated as **"To be defined"** until resolved by a
+specification in `specs/<feature>/design.md`.
