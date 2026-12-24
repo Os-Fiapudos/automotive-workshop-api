@@ -16,7 +16,7 @@
 | Card | Título | Situação | Coluna no Jira | Onde |
 |---|---|---|---|---|
 | FP-57 (F3-01) | Decisões técnicas | Feito (PR #51) | Concluído | `plano.md` §6.4, `docs/architecture/rfcs/`, `docs/architecture/adrs/` |
-| FP-58 (F3-02) | Repositórios e governança | Em parte: repositórios criados. Falta a governança | Em andamento | [seção 7](#7-o-que-falta) |
+| FP-58 (F3-02) | Repositórios e governança | Feito: repositórios, proteção da `main`, Environments, variáveis e convite do `soat-architecture`. Falta gravar as credenciais AWS da sessão | Em andamento | [seção 7](#7-o-que-falta) |
 | FP-59 (F3-03) | Specs SDD | Feito | Em análise | `specs/cpf-authentication/`, `specs/observability/`, `specs/cloud-deployment/` |
 | FP-60 (F3-04) | Cluster gerenciado com Terraform | Código feito. Falta aplicar na AWS | Em andamento | `automotive-workshop-infra-k8s/stacks/cluster/` |
 | FP-61 (F3-05) | PostgreSQL gerenciado com Terraform | Código feito. Falta aplicar na AWS | Em andamento | `automotive-workshop-infra-db/terraform/` |
@@ -142,32 +142,37 @@ Ambientes: `develop` → `homologacao` e `main` → `producao`, cada um com seu 
 
 ### Pendências
 
+Resolvidos em 2026-12-24 e fora da lista: a governança do GitHub (F1), o bucket de state (F3,
+agora criado pelo job `cluster`) e as variáveis de repositório (F5). Ver
+[governança dos repositórios](governanca-repositorios.md).
+
 | # | Pendência | Card | Quem | Recomendação |
 |---|---|---|---|---|
-| F1 | Proteger a `main`, criar a `develop` (na API) e os Environments `homologacao`/`producao`, convidar o `soat-architecture` | F3-02 | Time | Seguir `governanca-repositorios.md`. Os checks obrigatórios usam os nomes dos jobs da CI |
-| F2 | Colocar as credenciais do AWS Academy nos Environments | F3-04 a F3-08 | Time | As credenciais expiram em cerca de 4 h. Renovar antes de cada deploy |
-| F3 | Criar o bucket S3 de state | F3-04 | Time | `automotive-workshop-infra-k8s/scripts/bootstrap-state.sh` |
-| F4 | Confirmar região, versão do EKS, permissões da LabRole, namespaces e NodePorts | F3-04 | Time | `us-east-1`, EKS 1.35, NodePorts 30080/30081 (os valores do código) |
-| F5 | Criar as variáveis `CLOUD_DEPLOY_ENABLED`, `EKS_CLUSTER_NAME`, `AWS_REGION` e `TF_STATE_BUCKET` | F3-06 | Time | Deixar `CLOUD_DEPLOY_ENABLED` em `false` até o primeiro deploy manual dar certo |
-| F6 | Dar acesso do cluster à imagem no GHCR | F3-06 | Time | Tornar o pacote público. Se não, `GHCR_PULL_USERNAME` + `GHCR_PULL_TOKEN` (o `GITHUB_TOKEN` expira e não serve) |
-| F7 | Conta e chaves do New Relic; revisar os limites dos alertas | F3-12 | Time | Manter os limites da seção 3 até haver tráfego real |
+| F2 | Gravar as credenciais da sessão do Learner Lab nos Environments | F3-04 a F3-08 | Time | `automotive-workshop-infra-k8s/scripts/set-aws-credentials.sh`, no início de cada sessão (expiram em cerca de 4 h) |
+| F4 | Confirmar região, versão do EKS e permissões da LabRole | F3-04 | Time | `us-east-1` e EKS 1.35 (os valores do código). O primeiro `apply` confirma a LabRole |
+| F6 | Dar acesso do cluster à imagem no GHCR | F3-06 | Time | Tornar o pacote público depois do primeiro publish. O `first-deploy.sh` para e mostra o link quando precisa |
+| F7 | Conta e chaves do New Relic; revisar os limites dos alertas | F3-12 | Time | Só se forem mostrar o painel no vídeo. Manter os limites da seção 3 até haver tráfego real |
 | F8 | Chave do Resend, se for usar o e-mail de orçamento | F3-11 | Time | Sem chave, o envio fica desligado e a API sobe normalmente |
 | F9 | Revisar as RFCs e os ADRs e mudar o estado de Rascunho | F3-14 | Time | Revisar junto com o PR #52 |
-| F10 | Revisar e fazer o merge do PR #52 | Todos | Time | |
-| F11 | Fazer o primeiro deploy e verificar homologação e produção | F3-16 | Time | Seguir a ordem abaixo |
-| F12 | Gravar o vídeo (até 15 min) e entregar o PDF | F3-17 | Time | `scripts/k8s-evidence.sh` gera as evidências do HPA para o vídeo |
+| F10 | Revisar e fazer o merge do PR #52 na `develop` | Todos | Time | É pré-requisito do primeiro deploy: o `first-deploy.sh` confere |
+| F11 | Fazer o primeiro deploy e verificar homologação e produção | F3-16 | Time | `automotive-workshop-infra-k8s/scripts/first-deploy.sh`, depois de F2 e F10 |
+| F12 | Gravar o vídeo e entregar o PDF | F3-17 | Time | [Roteiro do vídeo](roteiro-video.md) e [rascunho do PDF](entrega.md): falta só o link do vídeo e os endpoints |
 | F13 | Mover cada card para Concluído quando a pendência dele fechar | Todos | Time | Os cards em "Em análise" vão para Concluído com o merge do PR #52; os de infraestrutura, depois do apply na AWS |
+| F14 | Destravar a `main` da API (`lock_branch`) e fazer o merge `develop` → `main` | F3-06, F3-16 | Time | Sem isso, produção não recebe a Fase 3: a `main` da API é somente leitura. Depois do merge, `scripts/first-deploy.sh api` faz o deploy de produção |
 
 ### Ordem do primeiro deploy
 
-Cada passo lê o state do anterior, então a ordem é obrigatória:
+Cada passo lê o state do anterior, então a ordem é obrigatória. O
+`automotive-workshop-infra-k8s/scripts/first-deploy.sh` segue esta ordem sozinho, disparando
+as workflows dos quatro repositórios e esperando cada uma; se uma falhar, ele mostra o link e
+o comando para retomar daquela etapa:
 
 ```
-infra-k8s/cluster → infra-db + criação de bancos e usuários → lambda-auth → infra-k8s/edge
-  → deploy da API → criação de bancos e usuários de novo → infra-k8s/observability
+infra-k8s/cluster (+ bucket de state) → infra-db + criação de bancos e usuários → lambda-auth
+  → infra-k8s/edge → deploy da API → criação de bancos e usuários de novo
 ```
 
-A criação de bancos e usuários roda duas vezes porque a tabela `customers` só existe depois que a migração da API roda. Só então dá para conceder o `SELECT` ao usuário da Lambda.
+A criação de bancos e usuários roda duas vezes porque a tabela `customers` só existe depois que a migração da API roda. Só então dá para conceder o `SELECT` ao usuário da Lambda. O stack `observability` (New Relic) entra quando `NEW_RELIC_ENABLED=true`, junto com o edge.
 
 ## Fora do escopo
 
@@ -178,6 +183,8 @@ A criação de bancos e usuários roda duas vezes porque a tabela `customers` s�
 ## Pontos de atenção
 
 - **Credenciais do Learner Lab:** expiram em cerca de 4 h. Um deploy pela CI com credenciais vencidas falha na etapa de kubeconfig. Renovar o Environment antes de rodar.
+- **`main` da API travada:** a proteção tem `lock_branch` ligado (já estava assim antes da Fase 3). Nenhum PR entra na `main` até o time destravar (F14).
+- **`soat-architecture`:** o convite foi enviado nos quatro repositórios em 2026-12-24 e só vale depois que ele aceitar. Conferir antes de enviar o PDF.
 - **Desvios das specs, registrados nelas:**
   - As falhas HTTP são capturadas lendo o código de erro da resposta (`observe.go`), e não por uma mudança em cada handler.
   - O endpoint OTLP fica no Secret, e não no ConfigMap.

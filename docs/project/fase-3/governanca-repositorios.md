@@ -1,12 +1,20 @@
 # F3-02 — Repositórios e governança: roteiro de execução
 
-Roteiro com os comandos para o time executar. **Nenhum deles foi executado**: criar
-repositórios, mudar a proteção de branch e convidar pessoas na organização `Os-Fiapudos` são
-ações do time. Requer o `gh` autenticado com permissão de administrador na organização.
+Roteiro com os comandos de governança dos quatro repositórios. Requer o `gh` autenticado
+com permissão de administrador na organização `Os-Fiapudos`.
 
-Repositórios (D13): `automotive-workshop-api` (já existe), `automotive-workshop-lambda-auth`,
-`automotive-workshop-infra-k8s` e `automotive-workshop-infra-db`. Os três novos estão prontos
-localmente, ao lado deste (`git init` feito, **sem commit**).
+## Situação (2026-12-24)
+
+| Seção | Situação |
+|---|---|
+| 1. Repositórios | Feito. Os três novos foram criados como públicos, com `main` e `develop` |
+| 2. Proteção da `main` | Feito nos quatro, com os checks da tabela. Na API, as configurações que já existiam foram mantidas: commits assinados obrigatórios e **branch travada (`lock_branch`)**, ver a observação na seção 2 |
+| 3. Environments | Feito nos quatro. `producao` só aceita deploy de branch protegida |
+| 4. Variáveis | Feito: `CLOUD_DEPLOY_ENABLED=false`, `AWS_REGION`, `EKS_CLUSTER_NAME`, `NEW_RELIC_ENABLED=false`, `LAMBDA_AUTH_ENABLED`. **Falta:** as credenciais AWS da sessão (um comando, seção 4) e as chaves do New Relic, se forem usar |
+| 5. `soat-architecture` | Convite enviado nos quatro, com acesso de leitura. Fica pendente até ele aceitar |
+
+Repositórios (D13): `automotive-workshop-api`, `automotive-workshop-lambda-auth`,
+`automotive-workshop-infra-k8s` e `automotive-workshop-infra-db`.
 
 ## 1. Publicar os três repositórios novos
 
@@ -58,6 +66,17 @@ protect automotive-workshop-infra-db validate
 Os checks só aparecem como opção depois de rodarem uma vez: faça o primeiro push antes.
 Repita para `develop` (trocando `main` na URL) se o time quiser PR também nela.
 
+> **API:** o `PUT` acima substitui a proteção inteira. Na API, que já tinha commits assinados
+> obrigatórios e `lock_branch`, a proteção foi regravada repetindo essas configurações, e a
+> assinatura foi reativada com `POST .../protection/required_signatures`. Com `lock_branch`
+> ligado, a `main` da API é somente leitura: nenhum PR consegue entrar nela, inclusive o merge
+> `develop` → `main` que leva a Fase 3 para produção. Desligar quando o time decidir subir para
+> produção:
+>
+> ```bash
+> # mesma chamada PUT da proteção atual, com "lock_branch": false
+> ```
+
 ## 3. Environments `homologacao` e `producao` (R06c)
 
 ```bash
@@ -73,17 +92,15 @@ done
 ## 4. Credenciais e variáveis
 
 **Credenciais do AWS Academy (D1)**, por Environment e por repositório. Elas **expiram com a
-sessão do Learner Lab (~4 h)**: repetir este bloco antes de cada deploy.
+sessão do Learner Lab (~4 h)**: repetir antes de cada deploy. Um comando grava as três nos 4
+repositórios × 2 ambientes, lendo `~/.aws/credentials` ou o bloco "AWS CLI" da página do lab:
 
 ```bash
-for repo in automotive-workshop-api automotive-workshop-lambda-auth automotive-workshop-infra-k8s automotive-workshop-infra-db; do
-  for env in homologacao producao; do
-    for name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
-      gh secret set "$name" --repo "Os-Fiapudos/$repo" --env "$env"   # pede o valor (não fica no histórico do shell)
-    done
-  done
-done
+cd automotive-workshop-infra-k8s
+scripts/set-aws-credentials.sh            # ou: scripts/set-aws-credentials.sh < bloco.txt
 ```
+
+Depois, o primeiro deploy completo é `scripts/first-deploy.sh`, no mesmo repositório.
 
 **Variáveis de repositório** (sem valor secreto):
 
@@ -91,7 +108,7 @@ done
 |---|---|---|
 | `CLOUD_DEPLOY_ENABLED` | todos | `false` até a AWS estar pronta; depois `true` |
 | `AWS_REGION` | todos | `us-east-1` (confirmar no lab) |
-| `TF_STATE_BUCKET` | lambda-auth, infra-k8s, infra-db | saída de `scripts/bootstrap-state.sh` (infra-k8s) |
+| `TF_STATE_BUCKET` | lambda-auth, infra-k8s, infra-db | opcional: sem ela, `automotive-workshop-tfstate-<id da conta>`, criado pelo job `cluster` |
 | `EKS_CLUSTER_NAME` | api, infra-db | `automotive-workshop` |
 | `GHCR_PULL_USERNAME` | api | usuário dono do token de pull (só se o pacote da imagem for privado) |
 | `NEW_RELIC_ENABLED`, `NEW_RELIC_ACCOUNT_ID`, `NEW_RELIC_REGION`, `ALERT_EMAIL` | infra-k8s | quando houver a conta New Relic |
