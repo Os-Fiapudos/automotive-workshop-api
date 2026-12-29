@@ -1,6 +1,6 @@
 # ADR-001 — Papéis no JWT (admin × cliente)
 
-- **Status:** Rascunho
+- **Status:** Aprovado (2026-12-29)
 - **Data:** 2026-12-16
 - **Dúvidas:** D2, D4 (`docs/project/fase-3/plano.md` §6.4)
 

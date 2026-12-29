@@ -1,6 +1,6 @@
 # ADRs — Fase 3
 
-Decisões arquiteturais permanentes (R18). Estado: **Rascunho**, decididas no F3-01 (2026-12-16) e
+Decisões arquiteturais permanentes (R18). Estado: **Aprovado** pelo time em 2026-12-29. Decididas no F3-01 (2026-12-16) e
 finalizadas no F3-14. A origem de cada decisão está em
 [`docs/project/fase-3/plano.md`](../../project/fase-3/plano.md) §6.1 e §6.4.
 

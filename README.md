@@ -148,7 +148,7 @@ flowchart LR
 | R11 Terraform | 🟡 validado nos três repositórios; não aplicado | repositórios de infraestrutura |
 | R12/R13 monitoramento | ✅ logs JSON, correlação, traces e `/ready` (validados com um OpenTelemetry Collector local); 🟡 New Relic (agente, dashboard, alertas, sintético) em Terraform | [specs/observability/](specs/observability/), `infra-k8s` `stacks/observability` |
 | R14 dashboards de negócio | ✅ eventos emitidos e testados; 🟡 dashboard no New Relic | [specs/observability/design.md](specs/observability/design.md) §5 |
-| R15–R19 documentação | ✅ diagramas, RFCs/ADRs (em rascunho até a revisão do time) e justificativa do banco | [docs/architecture/](docs/architecture/) |
+| R15–R19 documentação | ✅ diagramas, RFCs/ADRs (aprovados pelo time) e justificativa do banco | [docs/architecture/](docs/architecture/) |
 | R21/R22 READMEs e Swagger | ✅ READMEs dos 4 repositórios; Swagger UI em `/docs` servido pela própria API | [Documentação](#documentação-dos-endpoints-da-api) |
 | R23/R24 vídeo e PDF | ⏳ depois do deploy na AWS (F3-16, F3-17) | — |
 

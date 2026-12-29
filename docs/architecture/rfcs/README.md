@@ -1,6 +1,6 @@
 # RFCs — Fase 3
 
-Decisões técnicas relevantes (R17). Estado: **Rascunho**, decididas no F3-01 (2026-12-16) e
+Decisões técnicas relevantes (R17). Estado: **Aprovado** pelo time em 2026-12-29. Decididas no F3-01 (2026-12-16) e
 finalizadas no F3-14. A origem de cada decisão (D1–D21) está em
 [`docs/project/fase-3/plano.md`](../../project/fase-3/plano.md) §6.4.
 

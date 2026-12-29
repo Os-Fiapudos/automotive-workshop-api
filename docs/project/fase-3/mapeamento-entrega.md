@@ -28,7 +28,7 @@
 | FP-67 (F3-11) | Sinais de OS e de integrações | Feito | Em análise | [seção 3](#3-observabilidade-f3-10-f3-11-f3-12) |
 | FP-68 (F3-12) | Agente, uptime, alerta e dashboard | Código feito. Falta a conta do New Relic | Em andamento | `automotive-workshop-infra-k8s/stacks/observability/` |
 | FP-69 (F3-13) | Justificativa do banco e diagramas ER | Feito | Em análise | `docs/architecture/banco-de-dados.md` |
-| FP-70 (F3-14) | Diagramas, RFCs e ADRs | Feito. RFCs e ADRs ainda como Rascunho | Em análise | `docs/architecture/diagramas.md` |
+| FP-70 (F3-14) | Diagramas, RFCs e ADRs | Feito. RFCs e ADRs aprovados pelo time em 2026-12-29 | Em análise | `docs/architecture/diagramas.md` |
 | FP-71 (F3-15) | READMEs dos 4 repositórios | Feito | Em análise | `README.md` de cada repositório |
 | FP-72 (F3-16) | Verificação em homologação e produção | Falta: depende da AWS | A fazer | [seção 7](#7-o-que-falta) |
 | FP-73 (F3-17) | Vídeo e PDF | Falta: depende do F3-16 | A fazer | [seção 7](#7-o-que-falta) |
@@ -143,7 +143,7 @@ Ambientes: `develop` → `homologacao` e `main` → `producao`, cada um com seu 
 ### Pendências
 
 Resolvidos em 2026-12-24 e fora da lista: a governança do GitHub (F1), o bucket de state (F3,
-agora criado pelo job `cluster`) e as variáveis de repositório (F5). A `main` da API, que estava travada (`lock_branch`), foi destravada; o merge `develop` → `main` leva a Fase 3 para produção. Ver
+agora criado pelo job `cluster`) e as variáveis de repositório (F5), além da revisão das RFCs e dos ADRs (F9, aprovados em 2026-12-29). A `main` da API, que estava travada (`lock_branch`), foi destravada; o merge `develop` → `main` leva a Fase 3 para produção. Ver
 [governança dos repositórios](governanca-repositorios.md).
 
 | # | Pendência | Card | Quem | Recomendação |
@@ -153,7 +153,6 @@ agora criado pelo job `cluster`) e as variáveis de repositório (F5). A `main` 
 | F6 | Dar acesso do cluster à imagem no GHCR | F3-06 | Time | Tornar o pacote público depois do primeiro publish. O `first-deploy.sh` para e mostra o link quando precisa |
 | F7 | Conta e chaves do New Relic; revisar os limites dos alertas | F3-12 | Time | Só se forem mostrar o painel no vídeo. Manter os limites da seção 3 até haver tráfego real |
 | F8 | Chave do Resend, se for usar o e-mail de orçamento | F3-11 | Time | Sem chave, o envio fica desligado e a API sobe normalmente |
-| F9 | Revisar as RFCs e os ADRs e mudar o estado de Rascunho | F3-14 | Time | Revisar junto com o PR #52 |
 | F10 | Revisar e fazer o merge do PR #52 na `develop` | Todos | Time | É pré-requisito do primeiro deploy: o `first-deploy.sh` confere |
 | F11 | Fazer o primeiro deploy e verificar homologação e produção | F3-16 | Time | `automotive-workshop-infra-k8s/scripts/first-deploy.sh`, depois de F2 e F10 |
 | F12 | Gravar o vídeo e entregar o PDF | F3-17 | Time | [Roteiro do vídeo](roteiro-video.md) e [rascunho do PDF](entrega.md): falta só o link do vídeo e os endpoints |
