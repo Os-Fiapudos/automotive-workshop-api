@@ -1,6 +1,6 @@
 # ADR-003 — Padrão de comunicação
 
-- **Status:** Rascunho
+- **Status:** Aprovado (2026-12-29)
 - **Data:** 2026-12-16
 - **Dúvidas:** D5, D16 (`docs/project/fase-3/plano.md` §6.4)
 

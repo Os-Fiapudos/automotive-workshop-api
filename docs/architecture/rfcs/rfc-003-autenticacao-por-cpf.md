@@ -1,6 +1,6 @@
 # RFC-003 — Autenticação por CPF/CNPJ
 
-- **Status:** Rascunho
+- **Status:** Aprovado (2026-12-29)
 - **Data:** 2026-12-16
 - **Dúvidas:** D3, D4, D19, D20 (`docs/project/fase-3/plano.md` §6.4). As rotas protegidas e os papéis estão na ADR-001.
 

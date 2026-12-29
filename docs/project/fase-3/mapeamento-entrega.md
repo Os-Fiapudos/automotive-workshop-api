@@ -17,19 +17,19 @@
 |---|---|---|---|---|
 | FP-57 (F3-01) | Decisões técnicas | Feito (PR #51) | Concluído | `plano.md` §6.4, `docs/architecture/rfcs/`, `docs/architecture/adrs/` |
 | FP-58 (F3-02) | Repositórios e governança | Feito: repositórios, proteção da `main`, Environments, variáveis e convite do `soat-architecture`. Falta gravar as credenciais AWS da sessão | Em andamento | [seção 7](#7-o-que-falta) |
-| FP-59 (F3-03) | Specs SDD | Feito | Em análise | `specs/cpf-authentication/`, `specs/observability/`, `specs/cloud-deployment/` |
+| FP-59 (F3-03) | Specs SDD | Feito | Concluído | `specs/cpf-authentication/`, `specs/observability/`, `specs/cloud-deployment/` |
 | FP-60 (F3-04) | Cluster gerenciado com Terraform | Código feito. Falta aplicar na AWS | Em andamento | `automotive-workshop-infra-k8s/stacks/cluster/` |
 | FP-61 (F3-05) | PostgreSQL gerenciado com Terraform | Código feito. Falta aplicar na AWS | Em andamento | `automotive-workshop-infra-db/terraform/` |
 | FP-62 (F3-06) | Deploy da API no cluster e no banco | Código feito. Falta rodar na AWS | Em andamento | `scripts/deploy.sh`, `k8s/`, `.github/workflows/ci.yml` |
 | FP-63 (F3-07) | Lambda de autenticação por CPF | Código feito. Falta aplicar na AWS | Em andamento | `automotive-workshop-lambda-auth` |
 | FP-64 (F3-08) | API Gateway | Código feito. Falta aplicar na AWS | Em andamento | `automotive-workshop-infra-k8s/stacks/edge/` |
-| FP-65 (F3-09) | Rotas sensíveis com o token de CPF | Feito | Em análise | [seção 2](#2-autenticação-por-cpf-e-papéis-f3-07-f3-08-f3-09) |
-| FP-66 (F3-10) | Logs JSON, correlação, latência e traces | Feito | Em análise | [seção 3](#3-observabilidade-f3-10-f3-11-f3-12) |
-| FP-67 (F3-11) | Sinais de OS e de integrações | Feito | Em análise | [seção 3](#3-observabilidade-f3-10-f3-11-f3-12) |
+| FP-65 (F3-09) | Rotas sensíveis com o token de CPF | Feito | Concluído | [seção 2](#2-autenticação-por-cpf-e-papéis-f3-07-f3-08-f3-09) |
+| FP-66 (F3-10) | Logs JSON, correlação, latência e traces | Feito | Concluído | [seção 3](#3-observabilidade-f3-10-f3-11-f3-12) |
+| FP-67 (F3-11) | Sinais de OS e de integrações | Feito | Concluído | [seção 3](#3-observabilidade-f3-10-f3-11-f3-12) |
 | FP-68 (F3-12) | Agente, uptime, alerta e dashboard | Código feito. Falta a conta do New Relic | Em andamento | `automotive-workshop-infra-k8s/stacks/observability/` |
-| FP-69 (F3-13) | Justificativa do banco e diagramas ER | Feito | Em análise | `docs/architecture/banco-de-dados.md` |
-| FP-70 (F3-14) | Diagramas, RFCs e ADRs | Feito. RFCs e ADRs ainda como Rascunho | Em análise | `docs/architecture/diagramas.md` |
-| FP-71 (F3-15) | READMEs dos 4 repositórios | Feito | Em análise | `README.md` de cada repositório |
+| FP-69 (F3-13) | Justificativa do banco e diagramas ER | Feito | Concluído | `docs/architecture/banco-de-dados.md` |
+| FP-70 (F3-14) | Diagramas, RFCs e ADRs | Feito. RFCs e ADRs aprovados pelo time em 2026-12-29 | Concluído | `docs/architecture/diagramas.md` |
+| FP-71 (F3-15) | READMEs dos 4 repositórios | Feito | Concluído | `README.md` de cada repositório |
 | FP-72 (F3-16) | Verificação em homologação e produção | Falta: depende da AWS | A fazer | [seção 7](#7-o-que-falta) |
 | FP-73 (F3-17) | Vídeo e PDF | Falta: depende do F3-16 | A fazer | [seção 7](#7-o-que-falta) |
 
@@ -143,7 +143,7 @@ Ambientes: `develop` → `homologacao` e `main` → `producao`, cada um com seu 
 ### Pendências
 
 Resolvidos em 2026-12-24 e fora da lista: a governança do GitHub (F1), o bucket de state (F3,
-agora criado pelo job `cluster`) e as variáveis de repositório (F5). A `main` da API, que estava travada (`lock_branch`), foi destravada; o merge `develop` → `main` leva a Fase 3 para produção. Ver
+agora criado pelo job `cluster`) e as variáveis de repositório (F5), além da revisão das RFCs e dos ADRs (F9, aprovados em 2026-12-29). O PR #52 foi mergeado na `develop` em 2026-12-29 (F10). A `main` da API, que estava travada (`lock_branch`), foi destravada; o merge `develop` → `main` leva a Fase 3 para produção. Ver
 [governança dos repositórios](governanca-repositorios.md).
 
 | # | Pendência | Card | Quem | Recomendação |
@@ -153,11 +153,9 @@ agora criado pelo job `cluster`) e as variáveis de repositório (F5). A `main` 
 | F6 | Dar acesso do cluster à imagem no GHCR | F3-06 | Time | Tornar o pacote público depois do primeiro publish. O `first-deploy.sh` para e mostra o link quando precisa |
 | F7 | Conta e chaves do New Relic; revisar os limites dos alertas | F3-12 | Time | Só se forem mostrar o painel no vídeo. Manter os limites da seção 3 até haver tráfego real |
 | F8 | Chave do Resend, se for usar o e-mail de orçamento | F3-11 | Time | Sem chave, o envio fica desligado e a API sobe normalmente |
-| F9 | Revisar as RFCs e os ADRs e mudar o estado de Rascunho | F3-14 | Time | Revisar junto com o PR #52 |
-| F10 | Revisar e fazer o merge do PR #52 na `develop` | Todos | Time | É pré-requisito do primeiro deploy: o `first-deploy.sh` confere |
-| F11 | Fazer o primeiro deploy e verificar homologação e produção | F3-16 | Time | `automotive-workshop-infra-k8s/scripts/first-deploy.sh`, depois de F2 e F10 |
+| F11 | Fazer o primeiro deploy e verificar homologação e produção | F3-16 | Time | `automotive-workshop-infra-k8s/scripts/first-deploy.sh`, depois de F2 |
 | F12 | Gravar o vídeo e entregar o PDF | F3-17 | Time | [Roteiro do vídeo](roteiro-video.md) e [rascunho do PDF](entrega.md): falta só o link do vídeo e os endpoints |
-| F13 | Mover cada card para Concluído quando a pendência dele fechar | Todos | Time | Os cards em "Em análise" vão para Concluído com o merge do PR #52; os de infraestrutura, depois do apply na AWS |
+| F13 | Mover cada card para Concluído quando a pendência dele fechar | Todos | Time | Os cards de código foram para Concluído com o merge do PR #52 (2026-12-29); os de infraestrutura, depois do apply na AWS |
 
 ### Ordem do primeiro deploy
 

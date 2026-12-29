@@ -1,6 +1,6 @@
 # RFC-001 — Nuvem e topologia dos ambientes
 
-- **Status:** Rascunho
+- **Status:** Aprovado (2026-12-29)
 - **Data:** 2026-12-16
 - **Dúvidas:** D1, D5, D7 (`docs/project/fase-3/plano.md` §6.4)
 
