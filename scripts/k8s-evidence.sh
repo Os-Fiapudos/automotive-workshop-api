@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Evidence for FP-34 (/k8s) and FP-35 (/infra) — specs/kubernetes-deployment/design.md §7.
+# Evidence for /k8s (FP-34, specs/kubernetes-deployment/design.md §7) on any cluster — the
+# EKS environments of Phase 3 included (specs/cloud-deployment/). The db-persistence command
+# of Phase 2 is gone with the in-cluster Postgres: the database is RDS now (D14).
 #
 # Usage: scripts/k8s-evidence.sh <command>
 #
@@ -9,12 +11,11 @@
 #                   fails when the HPA never scaled up
 #   pod-recovery    deletes one ready API pod and waits for its replacement; fails when
 #                   the Service ran out of ready endpoints or no replacement became ready
-#   db-persistence  writes a marker to a separate database (never the application one),
-#                   deletes postgres-0, reads the marker back. Causes a short database
-#                   outage: do not run it while recording other flows
 #
-# Environment (all optional):
-#   KUBECONFIG         default: `terraform -chdir=infra output -raw kubeconfig_path`
+# Environment:
+#   KUBECONFIG         required: the cluster to inspect (for EKS, the file written by
+#                      `scripts/deploy.sh kubeconfig`, or `aws eks update-kubeconfig`)
+#   NAMESPACE          default automotive-workshop (automotive-workshop-hml / -prd on EKS)
 #   EVIDENCE_DIR       default: evidence (git-ignored); each run writes <command>-<UTC time>/
 #   LOAD_WORKERS       hpa-load: parallel load pods (4)
 #   LOAD_DURATION      hpa-load: seconds of load per worker (240)
@@ -22,19 +23,18 @@
 #   SAMPLE_INTERVAL    hpa-load: seconds between samples (15)
 #   RECOVERY_TIMEOUT   pod-recovery / db-persistence: seconds to wait (180)
 #
-# Requires kubectl and jq (terraform only when KUBECONFIG is unset). Reads no Secret: the
+# Requires kubectl and jq. Reads no Secret: the
 # output holds object names, counts and metrics only.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-NAMESPACE=automotive-workshop
+NAMESPACE=${NAMESPACE:-automotive-workshop}
 DEPLOYMENT=automotive-workshop-api
 SERVICE=automotive-workshop-api
 API_SELECTOR=app.kubernetes.io/name=automotive-workshop-api,app.kubernetes.io/component=api
 LOAD_MANIFEST=k8s/load-test/load-generator-job.yaml
 LOAD_JOB_BASE=automotive-workshop-load-generator
-CHECK_DATABASE=fp35_persistence_check
 
 LOAD_WORKERS=${LOAD_WORKERS:-4}
 LOAD_DURATION=${LOAD_DURATION:-240}
@@ -62,17 +62,12 @@ require_tools() {
     done
 }
 
-# The cluster Terraform created (infra/), never whatever context happens to be current.
+# An explicitly named cluster, never whatever context happens to be current.
 use_cluster() {
-    if [[ -z ${KUBECONFIG:-} ]]; then
-        require_tools terraform
-        KUBECONFIG=$(terraform -chdir=infra output -raw kubeconfig_path 2>/dev/null) ||
-            die "no KUBECONFIG and no Terraform output kubeconfig_path — run terraform apply in infra/ first"
-        export KUBECONFIG
-    fi
+    [[ -n ${KUBECONFIG:-} ]] || die "set KUBECONFIG to the cluster to inspect"
     [[ -f $KUBECONFIG ]] || die "kubeconfig $KUBECONFIG does not exist"
     kubectl get namespace "$NAMESPACE" >/dev/null 2>&1 ||
-        die "namespace $NAMESPACE not found — is the infrastructure (infra/) applied?"
+        die "namespace $NAMESPACE not found (NAMESPACE=automotive-workshop-hml or -prd on EKS?)"
 }
 
 new_evidence_dir() {
@@ -92,7 +87,7 @@ snapshot() {
         echo
         kc top pods 2>&1 || true
         echo
-        kc get deployments,replicasets,pods,services,hpa,jobs,statefulsets,pvc -o wide 2>&1 || true
+        kc get deployments,replicasets,pods,services,hpa,jobs -o wide 2>&1 || true
         echo
     } >>"$1"
 }
@@ -149,8 +144,11 @@ cmd_hpa_load() {
 
     log "creating Job $job: $LOAD_WORKERS workers x ${LOAD_DURATION}s against svc/$SERVICE"
     kubectl create --dry-run=client -o json -f "$LOAD_MANIFEST" |
-        jq --arg name "$job" --argjson workers "$LOAD_WORKERS" --arg duration "$LOAD_DURATION" '
+        jq --arg name "$job" --argjson workers "$LOAD_WORKERS" --arg duration "$LOAD_DURATION" \
+            --arg namespace "$NAMESPACE" --arg target "http://$SERVICE.$NAMESPACE.svc.cluster.local:8080/health" '
             .metadata.name = $name
+            | .metadata.namespace = $namespace
+            | (.spec.template.spec.containers[0].env[] | select(.name == "TARGET_URL") | .value) = $target
             | .spec.parallelism = $workers
             | .spec.completions = $workers
             | (.spec.template.spec.containers[0].env[] | select(.name == "DURATION_SECONDS") | .value) = $duration' |
@@ -241,64 +239,12 @@ cmd_pod_recovery() {
     ((min_endpoints > 0)) || die "the Service had no ready endpoint during the replacement — see $OUT"
 }
 
-# --- db-persistence ---------------------------------------------------------------------
-
-# psql inside postgres-0 over TCP with the pod's own credentials: nothing leaves the pod.
-pod_psql() {
-    local database=$1 sql=$2
-    # shellcheck disable=SC2016 # expanded by the pod's shell, not this one
-    kc exec postgres-0 -c postgres -- sh -c \
-        'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -qtA -h 127.0.0.1 -U "$POSTGRES_USER" -d "$1" -c "$2"' \
-        psql "$database" "$sql"
-}
-
-cmd_db_persistence() {
-    local marker uid_before uid_after read_back
-    new_evidence_dir db-persistence
-    marker=fp35-$RUN_ID-$RANDOM
-    snapshot "$OUT/before.txt" "before deleting postgres-0"
-    uid_before=$(kc get pod postgres-0 -o jsonpath='{.metadata.uid}')
-
-    log "writing marker to database $CHECK_DATABASE (the application database is not touched)"
-    pod_psql postgres "DROP DATABASE IF EXISTS $CHECK_DATABASE" >/dev/null
-    pod_psql postgres "CREATE DATABASE $CHECK_DATABASE" >/dev/null
-    pod_psql "$CHECK_DATABASE" "CREATE TABLE marker (value text NOT NULL, written_at timestamptz NOT NULL DEFAULT now()); INSERT INTO marker (value) VALUES ('$marker')" >/dev/null
-
-    log "deleting pod postgres-0"
-    kc delete pod postgres-0 --wait=true --timeout="${RECOVERY_TIMEOUT}s" >/dev/null
-    # The StatefulSet recreates the pod under the same name; wait for the new one to exist.
-    local deadline=$((SECONDS + RECOVERY_TIMEOUT))
-    until uid_after=$(kc get pod postgres-0 -o jsonpath='{.metadata.uid}' 2>/dev/null) &&
-        [[ -n $uid_after && $uid_after != "$uid_before" ]]; do
-        ((SECONDS < deadline)) || die "postgres-0 was not recreated within ${RECOVERY_TIMEOUT}s"
-        sleep 2
-    done
-    kc wait --for=condition=Ready pod/postgres-0 --timeout="${RECOVERY_TIMEOUT}s" >/dev/null
-    read_back=$(pod_psql "$CHECK_DATABASE" "SELECT value FROM marker")
-    pod_psql postgres "DROP DATABASE $CHECK_DATABASE" >/dev/null
-    snapshot "$OUT/after.txt" "after postgres-0 was recreated"
-    {
-        echo "# Database persistence evidence — $(now)"
-        echo
-        echo "| Item | Value |"
-        echo "| --- | --- |"
-        echo "| Pod UID before / after | \`$uid_before\` / \`$uid_after\` |"
-        echo "| Marker written | \`$marker\` |"
-        echo "| Marker read after the restart | \`$read_back\` |"
-        echo "| PVC | \`$(kc get pod postgres-0 -o jsonpath='{.spec.volumes[?(@.name=="data")].persistentVolumeClaim.claimName}')\` |"
-        echo "| Data preserved | $([[ $read_back == "$marker" && $uid_before != "$uid_after" ]] && echo yes || echo NO) |"
-    } >"$OUT/summary.md"
-    cat "$OUT/summary.md"
-    [[ $uid_before != "$uid_after" ]] || die "postgres-0 was not recreated"
-    [[ $read_back == "$marker" ]] || die "the marker was not found after the restart — see $OUT"
-}
-
 # --- main -------------------------------------------------------------------------------
 
 [[ $# -eq 1 ]] || usage
 require_tools kubectl
 case $1 in
-status | hpa-load | pod-recovery | db-persistence)
+status | hpa-load | pod-recovery)
     use_cluster
     "cmd_${1//-/_}"
     ;;

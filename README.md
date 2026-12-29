@@ -1,6 +1,6 @@
 # Automotive Workshop API
 
-> **Tech Challenge — Fases 1 e 2 | Pós-Tech FIAP (Software Architecture)**  
+> **Tech Challenge — Fases 1, 2 e 3 | Pós-Tech FIAP (Software Architecture)**  
 > REST API robusta para gerenciamento completo do ciclo de atendimento em uma oficina mecânica: cadastro de clientes e veículos, catálogo de serviços, controle de peças/insumos com estoque, abertura de Ordens de Serviço (OS), diagnóstico, composição e aprovação de orçamentos, execução de serviços com auditoria, baixa de peças, acompanhamento público pelo cliente e métricas operacionais.
 
 ---
@@ -19,19 +19,21 @@
 
 1. [Visão Geral do Projeto](#visão-geral-do-projeto)
 2. [Ciclo de Vida da Ordem de Serviço](#ciclo-de-vida-da-ordem-de-serviço)
-3. [Fase 2 — Escalabilidade, Infraestrutura e Automação](#fase-2--escalabilidade-infraestrutura-e-automação)
-   - [Situação dos requisitos](#situação-dos-requisitos) · [Arquitetura proposta](#arquitetura-proposta) · [Evidências](#evidências-da-execução) · [Vídeo](#vídeo-demonstrativo) · [Pendências](#pendências)
-4. [Arquitetura e Padrões](#arquitetura-e-padrões)
-5. [Tecnologias, Bibliotecas e Dependências](#tecnologias-bibliotecas-e-dependências)
-6. [Como Rodar o Projeto com Docker (Passo a Passo)](#como-rodar-o-projeto-com-docker-passo-a-passo)
-7. [Credenciais de Teste e Dados Iniciais (Seed)](#credenciais-de-teste-e-dados-iniciais-seed)
-8. [Migrações do Banco de Dados](#migrações-do-banco-de-dados)
-9. [Infraestrutura com Terraform e Deploy em Kubernetes](#infraestrutura-com-terraform-e-deploy-em-kubernetes)
-10. [Documentação dos Endpoints da API](#documentação-dos-endpoints-da-api)
-11. [Coleções para Testes (Bruno, Postman e Insomnia)](#coleções-para-testes-bruno-postman-e-insomnia)
-12. [Testes Automatizados, Cobertura e Segurança](#testes-automatizados-cobertura-e-segurança)
-13. [Pipeline de CI/CD](#pipeline-de-cicd)
-14. [Estrutura de Pastas do Projeto](#estrutura-de-pastas-do-projeto)
+3. [Fase 3 — Nuvem, Autenticação por CPF e Observabilidade](#fase-3--nuvem-autenticação-por-cpf-e-observabilidade)
+   - [Repositórios](#repositórios) · [Arquitetura](#arquitetura) · [Situação dos requisitos](#situação-dos-requisitos) · [Pendências externas](#pendências-externas-dependem-do-time-ou-da-aws)
+4. [Fase 2 — Escalabilidade, Infraestrutura e Automação](#fase-2--escalabilidade-infraestrutura-e-automação) (registro histórico)
+5. [Arquitetura e Padrões](#arquitetura-e-padrões)
+6. [Tecnologias, Bibliotecas e Dependências](#tecnologias-bibliotecas-e-dependências)
+7. [Como Rodar o Projeto com Docker (Passo a Passo)](#como-rodar-o-projeto-com-docker-passo-a-passo)
+8. [Credenciais de Teste e Dados Iniciais (Seed)](#credenciais-de-teste-e-dados-iniciais-seed)
+9. [Migrações do Banco de Dados](#migrações-do-banco-de-dados)
+10. [Infraestrutura na Nuvem e Deploy em Kubernetes](#infraestrutura-na-nuvem-e-deploy-em-kubernetes)
+11. [Documentação dos Endpoints da API](#documentação-dos-endpoints-da-api)
+12. [Coleções para Testes (Bruno, Postman e Insomnia)](#coleções-para-testes-bruno-postman-e-insomnia)
+13. [Testes Automatizados, Cobertura e Segurança](#testes-automatizados-cobertura-e-segurança)
+14. [Observabilidade](#observabilidade)
+15. [Pipeline de CI/CD](#pipeline-de-cicd)
+16. [Estrutura de Pastas do Projeto](#estrutura-de-pastas-do-projeto)
 
 ---
 
@@ -88,7 +90,102 @@ Toda Ordem de Serviço transita rigorosamente pelos seguintes estados:
 
 ---
 
+## Fase 3 — Nuvem, Autenticação por CPF e Observabilidade
+
+> Planejamento, requisitos (R01–R24) e decisões (D1–D21): [`docs/project/fase-3/plano.md`](docs/project/fase-3/plano.md).
+> RFCs e ADRs: [`docs/architecture/rfcs/`](docs/architecture/rfcs/README.md) e [`docs/architecture/adrs/`](docs/architecture/adrs/README.md).
+
+### Objetivo e escopo desta fase
+
+A Fase 3 leva a aplicação para a nuvem (AWS Academy) e separa as responsabilidades em quatro repositórios:
+
+- **Autenticação do cliente por CPF/CNPJ** numa função serverless (AWS Lambda em Go), que consulta o cliente no banco e emite um JWT com `role=customer`. A API passa a distinguir `admin` de `customer`: as rotas atuais exigem `role=admin` e as rotas novas `/api/v1/customer/me*` só mostram as OS do próprio cliente (ADR-001).
+- **API Gateway** como única entrada pública, roteando o login para a Lambda e o resto para a API no EKS (ADR-003).
+- **Kubernetes gerenciado (EKS) e banco gerenciado (RDS PostgreSQL 16)**, provisionados com Terraform nos repositórios de infraestrutura, com homologação e produção no mesmo cluster e na mesma instância, separados por namespace e por database (D7).
+- **Observabilidade com New Relic**: logs JSON com `correlation_id` e `trace_id`, traces OpenTelemetry por rota, `/ready` para o readiness e o monitor sintético, eventos de negócio da OS (volume diário, tempo por status, falhas de integração), dashboards e alertas como código (RFC-004).
+
+### Repositórios
+
+| Repositório | Conteúdo | README |
+| --- | --- | --- |
+| `automotive-workshop-api` (este) | API, migrations, manifests `k8s/`, deploy (`scripts/deploy.sh`), documentação de arquitetura | este arquivo |
+| `automotive-workshop-lambda-auth` | Lambda de login por CPF/CNPJ (Go, `provided.al2023`) + Terraform da função | no próprio repositório |
+| `automotive-workshop-infra-k8s` | VPC, EKS, node group, metrics-server, namespaces, segredos da aplicação, API Gateway/NLB e New Relic (Terraform) | no próprio repositório |
+| `automotive-workshop-infra-db` | RDS PostgreSQL 16, security groups, segredos do banco e bootstrap dos bancos e usuários (Terraform) | no próprio repositório |
+
+> Os três repositórios novos ainda não foram publicados no GitHub da organização (F3-02, depende do time). Os links entram aqui quando forem criados.
+
+### Arquitetura
+
+- [Diagrama de componentes e diagramas de sequência](docs/architecture/diagramas.md): autenticação por CPF e abertura de OS (R15, R16).
+- [Banco de dados: justificativa, diagrama ER e relacionamentos](docs/architecture/banco-de-dados.md) (R19).
+
+```mermaid
+flowchart LR
+    cliente["Cliente / admin / n8n"] --> gw["API Gateway (HTTP API)"]
+    gw -- "POST /api/v1/auth/customer/login" --> lambda["Lambda de autenticação"]
+    gw -- "demais rotas (VPC link → NLB)" --> eks["API no EKS<br/>hml e prd (HPA)"]
+    lambda --> rds[("RDS PostgreSQL 16")]
+    eks --> rds
+    eks -. "traces OTLP · logs JSON" .-> nr["New Relic"]
+```
+
+### Situação dos requisitos
+
+✅ implementado e validado localmente · 🟡 implementado, falta executar na AWS ou configurar no GitHub (depende do time) · ⏳ não depende de código
+
+| Requisito | Situação | Onde |
+| --- | --- | --- |
+| R01/R07 API Gateway | 🟡 Terraform validado (`terraform validate`); não aplicado | `automotive-workshop-infra-k8s` `stacks/edge` |
+| R02/R03 autenticação por CPF/CNPJ | ✅ Lambda testada (unitário + integração com o banco do seed) e ponta a ponta com a API local; 🟡 deploy na AWS | `automotive-workshop-lambda-auth`, [specs/cpf-authentication/](specs/cpf-authentication/) |
+| R02 rotas protegidas por papel | ✅ `role=admin` nas rotas atuais, `role=customer` em `/api/v1/customer/me*`, 403 no papel errado | [Área do cliente](#8-área-do-cliente-customerme) |
+| R04/R20 quatro repositórios | 🟡 código pronto localmente; ⏳ criar no GitHub (F3-02) | tabela acima |
+| R05/R06c CI/CD com homologação e produção | 🟡 workflows prontos (`develop` → homologação, `main` → produção), ligados pela variável `CLOUD_DEPLOY_ENABLED` | [Pipeline de CI/CD](#pipeline-de-cicd) |
+| R06a/R06b proteção de branch e PR | ⏳ configuração do GitHub (F3-02) | — |
+| R08 função serverless | ✅ código e build; 🟡 deploy | `automotive-workshop-lambda-auth` |
+| R09 banco gerenciado | 🟡 Terraform validado; o SQL do bootstrap testado contra um PostgreSQL 16 | `automotive-workshop-infra-db` |
+| R10 escalabilidade | ✅ HPA (já validado na Fase 2) + 🟡 node group de 2 a 4 nós | [`k8s/hpa.yaml`](k8s/hpa.yaml), `infra-k8s` |
+| R11 Terraform | 🟡 validado nos três repositórios; não aplicado | repositórios de infraestrutura |
+| R12/R13 monitoramento | ✅ logs JSON, correlação, traces e `/ready` (validados com um OpenTelemetry Collector local); 🟡 New Relic (agente, dashboard, alertas, sintético) em Terraform | [specs/observability/](specs/observability/), `infra-k8s` `stacks/observability` |
+| R14 dashboards de negócio | ✅ eventos emitidos e testados; 🟡 dashboard no New Relic | [specs/observability/design.md](specs/observability/design.md) §5 |
+| R15–R19 documentação | ✅ diagramas, RFCs/ADRs (em rascunho até a revisão do time) e justificativa do banco | [docs/architecture/](docs/architecture/) |
+| R21/R22 READMEs e Swagger | ✅ READMEs dos 4 repositórios; Swagger UI em `/docs` servido pela própria API | [Documentação](#documentação-dos-endpoints-da-api) |
+| R23/R24 vídeo e PDF | ⏳ depois do deploy na AWS (F3-16, F3-17) | — |
+
+### Como executar a Fase 3 localmente
+
+Tudo o que não depende da AWS roda na máquina local:
+
+```bash
+docker compose up -d                                   # API + Postgres + migrations + seed
+curl -s localhost:8080/ready                           # {"status":"ready"}
+# Swagger UI servido pela API: http://localhost:8080/docs
+# traces locais: OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 no .env, depois
+docker compose --profile observability up -d otel-collector api
+
+# Lambda de autenticação local (repositório automotive-workshop-lambda-auth), com o mesmo JWT_SECRET da API:
+JWT_SECRET=... DATABASE_URL=postgres://workshop:workshop@localhost:5432/automotive_workshop?sslmode=disable go run ./cmd/local
+curl -s -XPOST localhost:8090/api/v1/auth/customer/login -d '{"document":"<CPF de um cliente do seed>"}'
+curl -s localhost:8080/api/v1/customer/me/service-orders -H "Authorization: Bearer <token>"
+```
+
+### Pendências externas (dependem do time ou da AWS)
+
+> ⚠️ Nada foi aplicado na AWS. Antes do deploy:
+>
+> 1. **Repositórios e governança (F3-02)**: criar os três repositórios, proteger a `main`, exigir PR, criar a `develop`, os Environments `homologacao` e `producao` e convidar o `soat-architecture` para os quatro.
+> 2. **AWS Academy**: iniciar o Learner Lab e copiar `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN` para os Environments (expiram em ~4 h, D1); criar o bucket de state (`scripts/bootstrap-state.sh` no `infra-k8s`).
+> 3. **Confirmar no lab**: região (proposta `us-east-1`), versão do EKS (proposta `1.35`), permissões da `LabRole` para EKS, RDS, Lambda em VPC e Secrets Manager.
+> 4. **Variáveis do GitHub**: `CLOUD_DEPLOY_ENABLED`, `EKS_CLUSTER_NAME`, `AWS_REGION`, `TF_STATE_BUCKET`, e o acesso do cluster à imagem (pacote público no GHCR ou `GHCR_PULL_USERNAME` + secret `GHCR_PULL_TOKEN`).
+> 5. **New Relic**: conta, `NEW_RELIC_LICENSE_KEY`, `NEW_RELIC_API_KEY`, `NEW_RELIC_ACCOUNT_ID`; confirmar os limiares dos alertas (`specs/observability/requirements.md` §4).
+> 6. **Ordem do primeiro deploy**: `infra-k8s/cluster` → `infra-db` (+ bootstrap) → `lambda-auth` → `infra-k8s/edge` → deploy da API → bootstrap do banco de novo (permissão da Lambda em `customers`) → `infra-k8s/observability`.
+> 7. **Entrega (F3-16, F3-17)**: verificação nos dois ambientes, vídeo e PDF.
+
+---
+
 ## Fase 2 — Escalabilidade, Infraestrutura e Automação
+
+> **Registro histórico da entrega da Fase 2.** Na Fase 3 o diretório `infra/` (cluster kind e Postgres em StatefulSet) e o deploy efêmero da CI foram removidos (D14): o cluster e o banco passaram para os repositórios `automotive-workshop-infra-k8s` e `automotive-workshop-infra-db`. Os links para `infra/` abaixo apontam para o commit `4a76d16`, o último com o diretório.
 
 ### Objetivo e escopo desta fase
 
@@ -109,7 +206,7 @@ Com o aumento da demanda e a expansão para novas unidades, a Fase 2 evolui a ap
 | Refatoração com Clean Code e Clean Architecture | ✅ Clean Architecture completa no `service-order` (`domain/` ← `usecase/` ← `adapter/`, regra de dependência verificada por teste); demais módulos seguem como fatias verticais **por decisão**, para facilitar a migração para microsserviços | [Arquitetura e Padrões](#arquitetura-e-padrões) |
 | Dockerfile e docker-compose revisados | ✅ | [Docker](#como-rodar-o-projeto-com-docker-passo-a-passo) |
 | Manifestos Kubernetes: Deployment, Service, ConfigMap, Secret, HPA | ✅ validado em cluster real (veja [Evidências](#evidências-da-execução)) | [`k8s/`](k8s/README.md) |
-| Terraform: cluster Kubernetes e banco de dados, documentados | ✅ validado em cluster real | [`infra/`](infra/README.md) |
+| Terraform: cluster Kubernetes e banco de dados, documentados | ✅ validado em cluster real | [`infra/`](https://github.com/Os-Fiapudos/automotive-workshop-api/tree/4a76d16/infra/README.md) |
 | CI/CD: build, testes, imagem, deploy do banco, deploy no cluster, manifestos | ✅ executado no GitHub Actions: [execução na `main`](https://github.com/Os-Fiapudos/automotive-workshop-api/actions/runs/41368399908) com `publish` e `deploy` aprovados | [Pipeline de CI/CD](#pipeline-de-cicd) |
 | README com arquitetura, instruções e collection | ✅ | esta seção |
 | Vídeo demonstrativo (até 15 min) | ✅ [no YouTube](https://youtu.be/Cw9C57M0s0I) (não listado, 15 min) | [Vídeo](#vídeo-demonstrativo) |
@@ -206,7 +303,7 @@ flowchart TB
     class svc,deploy,hpa,cm,sec,jobs app
 ```
 
-O cluster `kind` (1 nó, Kubernetes 1.37) roda como container Docker na máquina local ou no runner da CI; o namespace `automotive-workshop` aplica o perfil de Pod Security `restricted`. Azul: criado pelo Terraform ([`infra/`](infra/README.md)). Verde: criado pelo deploy a partir de [`k8s/`](k8s/README.md).
+O cluster `kind` (1 nó, Kubernetes 1.37) roda como container Docker na máquina local ou no runner da CI; o namespace `automotive-workshop` aplica o perfil de Pod Security `restricted`. Azul: criado pelo Terraform ([`infra/`](https://github.com/Os-Fiapudos/automotive-workshop-api/tree/4a76d16/infra/README.md)). Verde: criado pelo deploy a partir de [`k8s/`](k8s/README.md).
 
 #### Fluxo de deploy
 
@@ -233,21 +330,21 @@ flowchart TB
     end
 ```
 
-Na CI, o ambiente é efêmero: o cluster nasce dentro do runner e é destruído no fim do job. Para o vídeo e para consumir a API, `make deploy` sobe o mesmo ambiente na máquina local e o deixa no ar ([Ambiente de demonstração](#ambiente-de-demonstração-máquina-local)).
+Na CI, o ambiente é efêmero: o cluster nasce dentro do runner e é destruído no fim do job. Para o vídeo e para consumir a API, `make deploy` sobe o mesmo ambiente na máquina local e o deixa no ar ([Ambiente de demonstração](https://github.com/Os-Fiapudos/automotive-workshop-api/blob/4a76d16/README.md#ambiente-de-demonstração-máquina-local)).
 
 ### Como executar
 
 | Objetivo | Onde |
 | --- | --- |
 | Execução local com Docker Compose | [Como Rodar o Projeto com Docker](#como-rodar-o-projeto-com-docker-passo-a-passo) |
-| Provisionamento com Terraform (recursos criados, aplicar, destruir) | [Infraestrutura com Terraform e Deploy em Kubernetes](#infraestrutura-com-terraform-e-deploy-em-kubernetes) e [`infra/README.md`](infra/README.md) |
-| Deploy em Kubernetes (ordem, Secrets, rollout, acesso) | [`k8s/README.md`](k8s/README.md) e [Ambiente de demonstração](#ambiente-de-demonstração-máquina-local) |
+| Provisionamento com Terraform (recursos criados, aplicar, destruir) | [Infraestrutura com Terraform e Deploy em Kubernetes](https://github.com/Os-Fiapudos/automotive-workshop-api/blob/4a76d16/README.md#infraestrutura-com-terraform-e-deploy-em-kubernetes) e [`infra/README.md`](https://github.com/Os-Fiapudos/automotive-workshop-api/tree/4a76d16/infra/README.md) |
+| Deploy em Kubernetes (ordem, Secrets, rollout, acesso) | [`k8s/README.md`](k8s/README.md) e [Ambiente de demonstração](https://github.com/Os-Fiapudos/automotive-workshop-api/blob/4a76d16/README.md#ambiente-de-demonstração-máquina-local) |
 | Pipeline de CI/CD (gatilhos, execução manual, falha controlada) | [Pipeline de CI/CD](#pipeline-de-cicd) |
 | Collection completa da API | [Postman](docs/api/postman-collection.json), [Insomnia](docs/api/insomnia-collection.json), [Bruno](bruno/), [OpenAPI/Swagger](docs/api/openapi.yaml) — veja [Coleções para Testes](#coleções-para-testes-bruno-postman-e-insomnia) |
 
 ### Evidências da execução
 
-Ambiente real criado do zero em **2026-10-27 (UTC)**: Linux x86_64 com cgroup v2, Docker 29.9.2, 8 CPUs / 16 GiB, Terraform 1.16.6, `kubectl` 1.36.5, nó `kindest/node:v1.37.0`. A imagem da API foi construída do commit `4c731a0` e carregada no nó (veja [Sem imagem publicada](#sem-imagem-publicada-imagem-construída-localmente)). Os registros completos ficam em `evidence/` e `deploy-evidence/`, que não vão para o Git; nenhum valor secreto apareceu neles.
+Ambiente real criado do zero em **2026-10-27 (UTC)**: Linux x86_64 com cgroup v2, Docker 29.9.2, 8 CPUs / 16 GiB, Terraform 1.16.6, `kubectl` 1.36.5, nó `kindest/node:v1.37.0`. A imagem da API foi construída do commit `4c731a0` e carregada no nó (veja [Sem imagem publicada](https://github.com/Os-Fiapudos/automotive-workshop-api/blob/4a76d16/README.md#sem-imagem-publicada-imagem-construída-localmente)). Os registros completos ficam em `evidence/` e `deploy-evidence/`, que não vão para o Git; nenhum valor secreto apareceu neles.
 
 | Evidência | Comando | Resultado |
 | --- | --- | --- |
@@ -286,9 +383,9 @@ O vídeo mostra o deploy da aplicação, a execução do CI/CD, o consumo das AP
 
 > ⚠️ Itens que ainda não puderam ser concluídos:
 >
-> 1. **Acesso do `soat-architecture` ao repositório**: dar acesso de colaborador ao usuário do GitHub `soat-architecture` (Settings → Collaborators; não confundir com o usuário de mesmo nome do seed da aplicação) e confirmar que o convite foi aceito ou está pendente.
+> 1. **Acesso do `soat-architecture` ao repositório** (continua na Fase 3, agora para os quatro repositórios): dar acesso de colaborador ao usuário do GitHub `soat-architecture` (Settings → Collaborators; não confundir com o usuário de mesmo nome do seed da aplicação) e confirmar que o convite foi aceito ou está pendente.
 > 2. **Entrega no portal**: enviar o PDF de entrega (link do repositório, desenho da arquitetura, link do vídeo e integrantes) no portal do aluno dentro do prazo.
-> 3. **Falha controlada no GitHub** (opcional, reforça a evidência): `gh workflow run ci.yml --ref main -f simulate_migration_failure=true`, e registrar o link da execução na tabela de evidências. O caminho feliz já rodou no push da `main`.
+> 3. ~~**Falha controlada no GitHub**~~: não se aplica mais. A opção `simulate_migration_failure` saiu junto com o ambiente efêmero na Fase 3 (D14); a falha de migração continua bloqueando o rollout (`scripts/deploy.sh migrate`).
 
 ---
 
@@ -340,17 +437,23 @@ A aplicação foi projetada com foco em alta performance, baixo acoplamento e de
 | **`net/http` (stdlib)** | Nativo | Roteamento HTTP nativo utilizando as melhorias de padrões por método do Go (`http.ServeMux`), dispensando frameworks externos como Gin ou Fiber. |
 | **PostgreSQL** | `16` | Banco de dados relacional robusto com uso de UUID nativo (`pgcrypto`), ENUMs nativos, índices otimizados e transações ACID. |
 | **`github.com/jackc/pgx/v5`** | `v5.10.0` | Driver e pool de conexões (`pgxpool`) de alta performance para PostgreSQL em Go, sem overhead de ORMs pesados. |
-| **`github.com/golang-jwt/jwt/v5`** | `v5.2.2` | Geração, assinatura criptográfica (HS256) e validação de tokens JWT para autenticação administrativa. |
-| **`golang.org/x/crypto/bcrypt`** | `v0.55.0` | Hashing unidirecional com *salt* automático para armazenamento seguro de senhas no banco. |
+| **`github.com/golang-jwt/jwt/v5`** | `v5.2.2` | Geração, assinatura criptográfica (HS256) e validação de tokens JWT, com o papel (`role`: `admin` ou `customer`) no token. |
+| **OpenTelemetry Go** (`otel`, `otel/sdk`, `otlptracehttp`) | `v1.48.0` | Traces por rota exportados por OTLP/HTTP para o New Relic (ou um collector local); desligado quando `OTEL_EXPORTER_OTLP_ENDPOINT` não está definido. |
+| **`otelhttp`** | `v0.73.0` | Instrumentação do `net/http` (um span por requisição, propagação W3C `traceparent`). |
+| **`log/slog` (stdlib)** | Nativo | Logs JSON estruturados com `correlation_id`, `trace_id` e `span_id`. |
+| **`golang.org/x/crypto/bcrypt`** | `v0.60.0` | Hashing unidirecional com *salt* automático para armazenamento seguro de senhas no banco. |
 | **`github.com/google/uuid`** | `v1.6.0` | Manipulação e validação segura de identificadores únicos universais (UUID v4). |
-| **`github.com/stretchr/testify`** | `v1.11.1` | Biblioteca de asserções fluídas (`assert`, `require`) para garantir legibilidade nos testes unitários e de integração. |
+| **`github.com/stretchr/testify`** | `v1.12.1` | Biblioteca de asserções fluídas (`assert`, `require`) para garantir legibilidade nos testes unitários e de integração. |
 | **`gosec`** | `v2.28.0` | Scanner SAST (Static Application Security Testing) para análise de segurança e boas práticas no código Go. |
 | **`govulncheck`** | `v1.7.0` | Ferramenta oficial do time do Go para detecção de vulnerabilidades conhecidas em dependências e stdlib. |
 | **Docker & Docker Compose** | — | Conteinerização completa da aplicação, banco de dados, cliente web do banco (Adminer), documentação interativa (Swagger UI) e ferramenta de status (n8n). |
 | **golang-migrate** | `v4.20.1` | Migrations versionadas do schema, executadas pela imagem oficial no Compose, na CI e no Job do Kubernetes (não entra no `go.mod`). |
-| **Kubernetes (kind)** | nó `v1.37.0` | Cluster local onde a API roda com Deployment, Service, ConfigMap, Secrets e HPA. |
-| **Terraform** | `1.16.6` | Provisiona o cluster kind (`tehcyx/kind` 0.13.0), o metrics-server (chart 3.13.1) e o PostgreSQL em StatefulSet. |
-| **GitHub Actions** | — | CI/CD: build, testes, cobertura, migrations, segurança, imagem no GHCR e deploy no cluster (`kubectl` `v1.36.5`). |
+| **Kubernetes (Amazon EKS)** | proposta `1.35` | Cluster gerenciado da Fase 3, com namespaces de homologação e produção; os manifests de [`k8s/`](k8s/README.md) também rodam em qualquer cluster (kind, para testes). |
+| **AWS (Academy Learner Lab)** | — | EKS, RDS for PostgreSQL 16, Lambda, API Gateway (HTTP API), NLB e Secrets Manager. |
+| **Terraform** | `1.16.6` | Nos repositórios `automotive-workshop-infra-k8s`, `automotive-workshop-infra-db` e `automotive-workshop-lambda-auth` (provider `aws` 6.75.0). |
+| **New Relic** | — | APM/traces, logs, métricas do cluster (`nri-bundle`), dashboards, alertas e monitor sintético, configurados em Terraform. |
+| **Swagger UI** | `5.33.1` | Servido pela própria API em `/docs` (e no Compose, em `:8082`). |
+| **GitHub Actions** | — | CI/CD: build, testes, cobertura, migrations, segurança, imagem no GHCR e deploy no EKS (`kubectl` `v1.36.5`). |
 | **n8n** | `2.43.8` | Ferramenta externa de atualização de status da OS (formulário do operador). |
 | **Resend** | API HTTP | E-mail de "orçamento disponível" ao cliente (opcional, chamada `net/http` sem SDK). |
 
@@ -607,38 +710,38 @@ ADMIN_EMAIL=admin@oficina.example ADMIN_PASSWORD='uma-senha-forte-aqui' make boo
 
 ---
 
-## Infraestrutura com Terraform e Deploy em Kubernetes
+## Infraestrutura na Nuvem e Deploy em Kubernetes
 
-Ambiente Kubernetes local da Fase 2, provisionado por código. Specs: [specs/infrastructure-provisioning/](specs/infrastructure-provisioning/) (FP-35) e [specs/kubernetes-deployment/](specs/kubernetes-deployment/) (FP-34).
+A infraestrutura da Fase 3 fica nos repositórios `automotive-workshop-infra-k8s` (VPC, EKS, namespaces, gateway, New Relic) e `automotive-workshop-infra-db` (RDS). Este repositório só implanta a aplicação num cluster que já existe. Specs: [specs/cloud-deployment/](specs/cloud-deployment/) e [specs/kubernetes-deployment/](specs/kubernetes-deployment/).
 
 ```text
-terraform apply (infra/)                      deploy (k8s/, FP-36 scripts/deploy.sh ou comandos manuais)
-├─ cluster kind (1 nó)                         ├─ Secrets da API e do admin (nunca no Git)
-├─ metrics-server (Helm)                       ├─ ConfigMap de migrations ← migrations/
-├─ namespace automotive-workshop (restricted)  ├─ Job de migração ──► Complete (senão para aqui)
-└─ Postgres 16: StatefulSet + PVC + Service    ├─ Job /bootstrap-admin ──► Complete
-                                               └─ ConfigMap + Deployment + Service + HPA (2–8 pods, CPU 70 % / memória 80 %)
+infra-k8s / infra-db (Terraform)                deploy da API (k8s/ + scripts/deploy.sh)
+├─ EKS + node group (2–4 t3.medium)             ├─ Secrets da API e do admin ← Secrets Manager
+├─ namespaces automotive-workshop-hml / -prd    ├─ ConfigMap de migrations ← migrations/
+├─ metrics-server, New Relic                    ├─ Job de migração ──► Complete (senão para aqui)
+├─ segredos automotive-workshop/<env>/app       ├─ Job /bootstrap-admin ──► Complete
+├─ RDS PostgreSQL 16 (1 database por ambiente)  └─ ConfigMap + Deployment + Service NodePort + HPA
+└─ API Gateway → NLB → NodePort 30080/30081        (2–8 pods, CPU 70 % / memória 80 %)
 ```
 
 | Etapa | Comandos | Detalhes |
 | --- | --- | --- |
-| Provisionar cluster e banco | `export TF_VAR_postgres_password=$(openssl rand -hex 32)` e `make infra-init infra-apply` | [infra/README.md](infra/README.md): recursos criados, outputs, state, destroy, limites |
-| Implantar a API | `make deploy` (FP-36) ou os comandos do [k8s/README.md](k8s/README.md) | ordem obrigatória; nunca `kubectl apply -f k8s/` |
-| Acessar | `kubectl -n automotive-workshop port-forward svc/automotive-workshop-api 8080:8080` | collection com `baseUrl` `http://localhost:8080` |
-| Demonstrar escala e resiliência | `make k8s-hpa-load`, `make k8s-pod-recovery`, `make k8s-db-persistence` | evidências em `evidence/` (git-ignored) |
-| Validar sem cluster | `make iac-validate` | o mesmo que o workflow [`.github/workflows/iac.yml`](.github/workflows/iac.yml) roda |
-| Derrubar | `make infra-destroy INFRA_CONFIRM_DESTROY=yes` | só em ambiente descartável: apaga os dados |
+| Validar sem cluster | `make deploy-check`, `make iac-validate` | renderiza os manifests de homologação e produção e os valida com `kubeconform -strict` |
+| Implantar num ambiente | `DEPLOY_ENV=homologacao EKS_CLUSTER_NAME=automotive-workshop IMAGE=... scripts/deploy.sh up` | os segredos vêm do Secrets Manager (`SECRETS_SOURCE=aws`); na CI, uma etapa por vez |
+| Implantar num cluster local (teste) | `DEPLOY_ENV=local KUBE_CONTEXT=kind-x SECRETS_SOURCE=env DATABASE_URL=... scripts/deploy.sh up` | o contexto é obrigatório: o script nunca usa o contexto selecionado por acaso |
+| Demonstrar escala e resiliência | `make k8s-hpa-load`, `make k8s-pod-recovery` | evidências em `evidence/` (git-ignored) |
 
-Pré-requisitos: Docker, Terraform ≥ 1.16 e `kubectl`. Em host com cgroup v1, veja a nota sobre `node_image` em [infra/README.md](infra/README.md#pré-requisitos).
+Detalhes dos manifests, da ordem obrigatória e do acesso: [k8s/README.md](k8s/README.md).
 
 ---
 
 ## Documentação dos Endpoints da API
 
-A API possui **49 rotas registradas**, todas com 100% de paridade no OpenAPI 3.0 ([docs/api/openapi.yaml](docs/api/openapi.yaml)).
+A API registra **58 rotas**: 55 de negócio e saúde, todas documentadas no OpenAPI 3.0 ([docs/api/openapi.yaml](docs/api/openapi.yaml)), e as 3 da própria documentação (`/docs`, `/docs/init.js`, `/docs/openapi.yaml`). O OpenAPI também descreve o login do cliente, servido pela Lambda atrás do mesmo API Gateway. A **Swagger UI** fica em `GET /docs` na própria API (local: <http://localhost:8080/docs>; em cada ambiente: `<endpoint do API Gateway>/docs`).
 
 ### Modelos de Autenticação:
-- **`JWT (Bearer)`**: Requer cabeçalho `Authorization: Bearer <token>` obtido através do login administrativo.
+- **`JWT (Bearer)`**: Requer cabeçalho `Authorization: Bearer <token>` obtido através do login administrativo (`role=admin`). Um token de cliente nessas rotas recebe `403`.
+- **`JWT cliente`**: token com `role=customer` emitido pela Lambda no login por CPF/CNPJ; aceito só nas rotas `/api/v1/customer/me*`, que mostram apenas os dados do próprio cliente. Um token de admin nessas rotas recebe `403`.
 - **`X-Tracking-Token`**: Rota pública do cliente; não aceita JWT administrativo e exige o cabeçalho `X-Tracking-Token: <token>` emitido exclusivamente na abertura da OS.
 - **`X-External-Notification-Secret`**: Canal de sistema externo para decisão de orçamento; não usa JWT e exige o segredo compartilhado configurado em `EXTERNAL_NOTIFICATION_SECRET`.
 - **`X-External-Status-Secret`**: Canal da ferramenta externa (n8n) de atualização de status da OS; não usa JWT e exige o segredo `EXTERNAL_STATUS_UPDATE_SECRET`, separado do segredo de orçamento.
@@ -650,7 +753,10 @@ A API possui **49 rotas registradas**, todas com 100% de paridade no OpenAPI 3.0
 | Método | Endpoint | Proteção | Descrição |
 | :--- | :--- | :---: | :--- |
 | `GET` | `/health` | Pública | Verificação de liveness e status da API. |
-| `POST` | `/api/v1/auth/login` | Pública | Autentica usuário administrativo e retorna o token JWT. |
+| `GET` | `/ready` | Pública | Readiness: `200` só se o banco responde (`503` caso contrário). Usada pelo readinessProbe, pelo NLB e pelo monitor sintético. |
+| `GET` | `/docs` | Pública | Swagger UI com o contrato OpenAPI da API. |
+| `POST` | `/api/v1/auth/login` | Pública | Autentica usuário administrativo e retorna o token JWT (`role=admin`). |
+| `POST` | `/api/v1/auth/customer/login` | Pública (Lambda) | Login do cliente por CPF/CNPJ, servido pela Lambda no API Gateway: `400` documento inválido, `401` cliente inexistente ou inativo (mesma resposta), `200` com token `role=customer` de 1 h. |
 | `GET` | `/api/v1/auth/me` | JWT | Retorna os dados do usuário autenticado. |
 
 ### 2. Gestão de Clientes (`/customers`)
@@ -723,11 +829,20 @@ A API possui **49 rotas registradas**, todas com 100% de paridade no OpenAPI 3.0
 | `POST` | `/api/v1/acompanhamento/{codigo}/orcamento/aprovar` | Token | Cliente aprova o orçamento (`AWAITING_APPROVAL → IN_PROGRESS`). |
 | `POST` | `/api/v1/acompanhamento/{codigo}/orcamento/reprovar` | Token | Cliente reprova o orçamento (`AWAITING_APPROVAL → CANCELED`). |
 
+### 8. Área do Cliente (`/customer/me`)
+| Método | Endpoint | Proteção | Descrição |
+| :--- | :--- | :---: | :--- |
+| `GET` | `/api/v1/customer/me` | JWT cliente | Dados cadastrais do cliente do token. |
+| `GET` | `/api/v1/customer/me/service-orders` | JWT cliente | Lista paginada (`page`, `pageSize`) só das OS do próprio cliente. |
+| `GET` | `/api/v1/customer/me/service-orders/{id}` | JWT cliente | Detalhe de uma OS do próprio cliente (UUID ou código); OS de outro cliente responde `404`. |
+| `POST` | `/api/v1/customer/me/service-orders/{id}/quote/approve` | JWT cliente | Aprova o orçamento da própria OS (`AWAITING_APPROVAL → IN_PROGRESS`). |
+| `POST` | `/api/v1/customer/me/service-orders/{id}/quote/reject` | JWT cliente | Reprova o orçamento da própria OS (`AWAITING_APPROVAL → CANCELED`). |
+
 ---
 
 ## Coleções para Testes (Bruno, Postman e Insomnia)
 
-O projeto disponibiliza coleções completas e pré-configuradas para todas as 49 rotas, com encadeamento automático de variáveis:
+O projeto disponibiliza coleções pré-configuradas para as 49 rotas da Fase 2, com encadeamento automático de variáveis. As rotas novas da Fase 3 (área do cliente, `/ready`) estão no OpenAPI e podem ser testadas pela Swagger UI em `/docs`:
 
 1. **Bruno (Recomendado)**: Localizado na pasta [`bruno/`](bruno). Abra o diretório diretamente no aplicativo Bruno. Selecione o ambiente `Local`.
 2. **Postman**: Importe o arquivo [`docs/api/postman-collection.json`](docs/api/postman-collection.json).
@@ -773,77 +888,51 @@ Executa `govulncheck` e `gosec` fixados em versões sem poluir o `go.mod`:
 
 ---
 
+## Observabilidade
+
+Spec: [specs/observability/](specs/observability/) (RFC-004).
+
+- **Logs JSON** (`log/slog`) em todo o código, com `service`, `environment`, `correlation_id`, `trace_id` e `span_id`. Cada requisição gera um log `http.request` com rota, status, duração e bytes. Nenhum log contém senha, token, CPF/CNPJ ou e-mail.
+- **Correlação**: o cabeçalho `X-Correlation-ID` é aceito se for válido (senão é gerado) e devolvido na resposta. No API Gateway ele é o `requestId`.
+- **Traces**: OpenTelemetry com um span por rota (`GET /api/v1/service-orders/{id}`), exportados por OTLP/HTTP quando `OTEL_EXPORTER_OTLP_ENDPOINT` está definido (New Relic na nuvem, `otel-collector` do Compose localmente).
+- **Eventos de negócio** para os dashboards e alertas: `service_order.created`, `service_order.status_changed` (com o tempo no status anterior), `integration.failure` (Resend, webhook de decisão do orçamento, n8n) e `service_order.processing_failure` (409 e 5xx).
+- **`/ready`** testa o banco (`pool.Ping`); `/health` continua só como liveness.
+- Dashboards, alertas e o monitor sintético estão em Terraform no `automotive-workshop-infra-k8s` (`stacks/observability`).
+
+---
+
 ## Pipeline de CI/CD
 
-Um único workflow ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) valida cada commit e entrega a versão validada num cluster Kubernetes. Spec: [specs/ci-cd-pipeline/](specs/ci-cd-pipeline/).
+Um único workflow ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) valida cada commit e entrega a versão validada no ambiente da branch. Specs: [specs/ci-cd-pipeline/](specs/ci-cd-pipeline/) e [specs/cloud-deployment/](specs/cloud-deployment/).
 
 ```text
 push / pull request ─┬─ build ───────┐
-                     ├─ coverage ────┤   (os quatro checks de sempre)
+                     ├─ coverage ────┤   (Postgres real, ≥ 80 %)
                      ├─ migrations ──┤
-                     ├─ security ────┤
+                     ├─ security ────┤   (govulncheck, gosec)
                      └─ image ───────┤   build da imagem, sem push
                                      ▼
-            push na main ou execução manual (workflow_dispatch)
+            push na develop ou na main (ou execução manual)
                                      ▼
  publish ── push no GHCR: ghcr.io/os-fiapudos/automotive-workshop-api:<sha>
                                      ▼
- deploy (ambiente efêmero dentro do runner)
-   check → Terraform (cluster kind + Postgres) → Postgres pronto → Secrets/ConfigMap
-   → Job de migração até Complete → Job de bootstrap do admin → Deployment/Service/HPA
-   → rollout → smoke autenticado → evidências → terraform destroy (sempre)
+ deploy (só com CLOUD_DEPLOY_ENABLED=true) — develop → homologacao · main → producao
+   check → kubeconfig do EKS → Secrets (Secrets Manager) / ConfigMap → Job de migração
+   até Complete → Job de bootstrap do admin → Deployment/Service/HPA → rollout
+   → smoke autenticado (/health, /ready, login, rota protegida) → evidências
 ```
 
-**Regra de falha:** nada é publicado se `build`, `coverage`, `migrations`, `security` e `image` não passarem para aquele commit; nada é implantado se não foi publicado; nada é *rollout* se o banco ou a migração falharem. Pull requests rodam só os checks e o build da imagem — sem push, sem deploy, sem segredo.
+**Regra de falha:** nada é publicado se `build`, `coverage`, `migrations`, `security` e `image` não passarem para aquele commit; nada é implantado se não foi publicado; nada é *rollout* se a migração falhar. Pull requests rodam só os checks e o build da imagem — sem push, sem deploy, sem segredo.
 
-**Imagem:** nome em minúsculas (registries rejeitam maiúsculas), tag com o SHA completo do commit; o deploy usa a referência imutável `nome:<sha>@sha256:<digest>`. Se o pacote for privado, o job cria no cluster um Secret de pull com o próprio `GITHUB_TOKEN` (somente leitura).
+**Ambientes:** cada um é um GitHub Environment (`homologacao`, `producao`) com as credenciais do AWS Academy (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`). Essas credenciais **expiram com a sessão do Learner Lab (~4 h)** e precisam ser renovadas antes de um deploy (D1). Enquanto a variável `CLOUD_DEPLOY_ENABLED` não for `true`, o job `deploy-skipped` registra na execução que o deploy foi pulado.
 
-**Credenciais:** o ambiente efêmero não usa nenhum secret do repositório. Senha do Postgres, `JWT_SECRET`, os dois `EXTERNAL_*` e a senha do administrador são gerados a cada execução, mascarados no log e morrem com o cluster. O Terraform roda com saída `-json` filtrada (só endereços e progresso), e as evidências são sanitizadas e reconferidas antes do upload.
+**Imagem:** nome em minúsculas, tag com o SHA completo do commit; o deploy usa a referência imutável `nome:<sha>@sha256:<digest>`. Se o pacote for privado, o cluster recebe um Secret de pull com `GHCR_PULL_USERNAME`/`GHCR_PULL_TOKEN` (somente leitura).
 
-**Smoke test** ([`scripts/deploy-smoke.sh`](scripts/deploy-smoke.sh)): `/health` não prova schema nem autorização, então o teste também confere `401` sem token, login com o administrador criado pelo `/bootstrap-admin` no banco recém-criado, `GET /api/v1/auth/me` e `GET /api/v1/services` autenticados.
+**Credenciais da aplicação:** `JWT_SECRET`, os dois `EXTERNAL_*`, o administrador e a `DATABASE_URL` vêm do Secrets Manager (gerados pelos repositórios de infraestrutura); o deploy nunca imprime um valor, e as evidências são sanitizadas antes do upload.
 
-**Evidências:** cada deploy (com sucesso ou não) publica o artefato `deploy-evidence-<id>` e o mesmo resumo na página da execução — id do ambiente (`ci-<run>-<tentativa>`), SHA, imagem e digest efetivamente rodando, resultado de cada etapa, status e logs dos Jobs, rollout e saída do smoke.
+**Evidências:** cada deploy publica o artefato `deploy-evidence-<id>` e o resumo na página da execução: SHA, imagem e digest rodando, resultado de cada etapa, logs dos Jobs, rollout e saída do smoke.
 
-### Executar manualmente (vídeo / demonstração)
-
-Em **Actions → CI → Run workflow** (ou `gh workflow run ci.yml --ref <branch>`). A opção **simulate_migration_failure** injeta, só naquela execução, uma migration que sempre falha: a execução termina com falha, o Job de migração fica `Failed`, nenhum `Deployment` é criado, e as evidências e o destroy acontecem do mesmo jeito.
-
-```bash
-gh workflow run ci.yml --ref main                                           # caminho feliz
-gh workflow run ci.yml --ref main -f simulate_migration_failure=true        # falha controlada
-```
-
-O ambiente efêmero existe só durante o job: não há promessa de disponibilidade depois da execução.
-
-### Ambiente de demonstração (máquina local)
-
-O mesmo [`scripts/deploy.sh`](scripts/deploy.sh) que a CI chama etapa por etapa sobe, na sua máquina, um ambiente que **continua no ar** para o vídeo e o consumo da API. Requer Docker, Terraform, `kubectl`, `curl` e `jq`, e os diretórios `infra/` (FP-35) e `k8s/` (FP-34).
-
-```bash
-export IMAGE=ghcr.io/os-fiapudos/automotive-workshop-api:<sha>   # uma imagem já publicada pela CI
-export POSTGRES_PASSWORD=$(openssl rand -hex 24) JWT_SECRET=$(openssl rand -hex 32) \
-       EXTERNAL_NOTIFICATION_SECRET=$(openssl rand -hex 32) \
-       EXTERNAL_STATUS_UPDATE_SECRET=$(openssl rand -hex 32) \
-       ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=$(openssl rand -hex 16)
-make deploy                                    # scripts/deploy.sh up — não destrói nada
-make deploy-destroy DEPLOY_CONFIRM_DESTROY=yes # só quando quiser derrubar
-```
-
-Guarde esses valores: execuções seguintes no mesmo ambiente precisam deles (o Postgres mantém a senha com que foi criado). Se o pacote no GHCR for privado, exporte também `REGISTRY_USERNAME` e `REGISTRY_PASSWORD` (um token com `read:packages`). As etapas também rodam isoladas (`scripts/deploy.sh check|infra|config|migrate|bootstrap|rollout|smoke|evidence|destroy`), e as evidências ficam em `deploy-evidence/<id>/`.
-
-#### Sem imagem publicada: imagem construída localmente
-
-Para testar um commit que ainda não foi publicado no GHCR (o `publish` só roda na `main` ou por execução manual), ou sem acesso ao pacote, construa a imagem do commit atual e carregue-a no nó do kind entre as etapas `infra` e `config`. O `Deployment` usa `imagePullPolicy: IfNotPresent`, então o kubelet usa a imagem carregada sem tentar baixá-la:
-
-```bash
-export IMAGE=ghcr.io/os-fiapudos/automotive-workshop-api:$(git rev-parse HEAD)
-docker build -t "$IMAGE" .
-scripts/deploy.sh check && scripts/deploy.sh infra
-# equivalente a `kind load docker-image "$IMAGE" --name automotive-workshop`, sem precisar do CLI do kind
-docker save "$IMAGE" | docker exec -i automotive-workshop-control-plane \
-  ctr --namespace=k8s.io images import --all-platforms --digests --snapshotter=overlayfs -
-make deploy        # reaplica o Terraform (sem mudanças) e segue com config → migrate → bootstrap → rollout → smoke
-```
+**Validação de manifests:** [`.github/workflows/iac.yml`](.github/workflows/iac.yml) renderiza `k8s/` para homologação e produção e valida com `kubeconform -strict` e `shellcheck` (`make iac-validate`).
 
 ---
 
@@ -852,15 +941,14 @@ make deploy        # reaplica o Terraform (sem mudanças) e segue com config →
 ```text
 automotive-workshop-api/
 ├── .github/workflows/
-│   ├── ci.yml                      # CI/CD: checks, imagem, publish no GHCR e deploy no Kubernetes
-│   └── iac.yml                     # Validação estática de infra/ e k8s/
+│   ├── ci.yml                      # CI/CD: checks, imagem, publish no GHCR e deploy no EKS (hml/prd)
+│   └── iac.yml                     # Validação estática de k8s/ e dos scripts de deploy
 ├── cmd/
 │   ├── api/
 │   │   ├── main.go                 # Entrypoint HTTP e Composition Root da aplicação
 │   │   └── wiring.go               # Montagem dos casos de uso e adaptadores do service-order
 │   └── bootstrap-admin/            # Comando que cria o admin num banco recém-migrado
 ├── migrations/                     # Migrations versionadas (golang-migrate): 0001 = baseline da Fase 1
-├── infra/                          # Terraform: cluster kind, metrics-server, Postgres (FP-35)
 ├── k8s/                            # Manifests da API: Deployment, Service, ConfigMap, HPA, Jobs (FP-34)
 ├── internal/
 │   ├── features/                   # Fatias verticais (Vertical Slice Architecture)
@@ -872,7 +960,7 @@ automotive-workshop-api/
 │   │   ├── service-order/          # Ciclo de vida da OS, em camadas de Clean Architecture:
 │   │   │   ├── domain/             #   agregado ServiceOrder, transições e erros de negócio
 │   │   │   ├── usecase/            #   casos de uso e portas (ports.go)
-│   │   │   ├── adapter/            #   httpapi (HTTP) · postgres (SQL) · notifier (e-mail)
+│   │   │   ├── adapter/            #   httpapi (HTTP) · postgres (SQL) · notifier (e-mail) · telemetry (eventos)
 │   │   │   └── architecture_test.go #  garante que as dependências só apontam para dentro
 │   │   ├── service-order-tracking/ # Acompanhamento público do cliente
 │   │   └── user/                   # Reservado (só doc.go); não é o login, que fica em auth/
@@ -882,7 +970,9 @@ automotive-workshop-api/
 │   │   ├── config/                 # Carregamento de variáveis de ambiente
 │   │   ├── database/               # Pool de conexões PostgreSQL (pgxpool)
 │   │   ├── document/               # Validadores algorítmicos de CPF e CNPJ
-│   │   ├── middleware/             # Middleware de autenticação JWT
+│   │   ├── middleware/             # Middleware de autenticação JWT e de papel (admin/customer)
+│   │   ├── observability/          # Logs JSON, correlação, traces OpenTelemetry e /ready
+│   │   ├── apidocs/                # Swagger UI em /docs
 │   │   ├── money/                  # Valores monetários exatos em centavos (sem float64)
 │   │   ├── token/                  # Gerenciador de emissão e verificação de JWT
 │   │   └── trackingtoken/          # Gerador e hash de token de rastreamento
@@ -890,24 +980,24 @@ automotive-workshop-api/
 ├── tools/n8n/                      # Workflow do n8n para atualização de status da OS
 ├── specs/                          # Especificações (SDD): requisitos, design e tarefas de cada feature
 ├── bruno/                          # Coleção de requisições para o cliente Bruno
-├── docs/                           # Documentação arquitetural, OpenAPI, Postman e Schemas SQL
-│   ├── openapi.yaml                # Contrato OpenAPI 3.0 completo (49 rotas)
-│   ├── schema.sql                  # Referência do schema completo (gerado pelas migrations; conferido na CI)
-│   ├── seed.sql                    # Dados de exemplo para desenvolvimento local e testes
-│   ├── postman-collection.json     # Coleção Postman v2.1
-│   └── insomnia-collection.json    # Coleção Insomnia v4
+├── docs/
+│   ├── api/                        # openapi.yaml (contrato completo), coleções Postman e Insomnia
+│   ├── architecture/               # diagramas, banco de dados (ER), RFCs e ADRs da Fase 3
+│   ├── data-model/                 # entities.md, schema.sql (conferido na CI) e seed.sql
+│   ├── project/                    # enunciados, planejamento e cards, por fase (fase-1/, fase-2/, fase-3/)
+│   └── security/                   # relatórios de segurança
 ├── scripts/                        # Scripts de automação
 │   ├── coverage.sh                 # Aferição e validação do gate de cobertura (>= 80%)
-│   ├── deploy.sh                   # Deploy em etapas no Kubernetes (CI e ambiente de demonstração)
+│   ├── deploy.sh                   # Deploy em etapas num cluster existente (EKS na CI, kind em teste)
 │   ├── deploy-smoke.sh             # Smoke autenticado de um ambiente implantado
-│   ├── iac-validate.sh             # Validação estática de infra/ e k8s/ (terraform validate, kubeconform)
-│   ├── k8s-evidence.sh             # Evidências no cluster: HPA sob carga, reposição de pod, persistência do banco
+│   ├── iac-validate.sh             # Validação estática de k8s/ (render de hml/prd + kubeconform)
+│   ├── k8s-evidence.sh             # Evidências no cluster: HPA sob carga e reposição de pod
 │   ├── migrate.sh                  # Migrations: up, version, create, down, baseline, verify
 │   ├── security-scan.sh            # Varredura com gosec e govulncheck
 │   └── smoke.sh                    # Smoke test da stack local (health, login, abrir/consultar OS)
 ├── .env.example                    # Modelo de configuração de ambiente
-├── docker-compose.yml              # Orquestração local (Postgres + migrate + seed + API + Swagger + Adminer + n8n)
-├── .dockerignore                   # Contexto de build: só go.mod, go.sum, cmd/ e internal/
+├── docker-compose.yml              # Orquestração local (Postgres + migrate + seed + API + Swagger + Adminer + n8n + otel-collector opcional)
+├── .dockerignore                   # Contexto de build: só go.mod, go.sum, cmd/, internal/ e docs/api/openapi.yaml
 ├── Dockerfile                      # Build multi-stage da API (não root, healthcheck)
 ├── Makefile                        # Atalhos de comandos para desenvolvimento
 └── go.mod                          # Módulo Go e dependências

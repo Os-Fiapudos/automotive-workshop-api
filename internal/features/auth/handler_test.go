@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"automotive-workshop-api/internal/shared/middleware"
+	"automotive-workshop-api/internal/shared/token"
 )
 
 // newTestHandler reuses the fakes from service_test.go.
@@ -23,8 +24,10 @@ func newTestHandler(t *testing.T) *Handler {
 // signing failure), used to exercise the 500 path in Login.
 type failingIssuer struct{}
 
-func (failingIssuer) Generate(string) (string, error) { return "", errors.New("signing key down") }
-func (failingIssuer) TTL() time.Duration              { return time.Hour }
+func (failingIssuer) Generate(string, token.Role) (string, error) {
+	return "", errors.New("signing key down")
+}
+func (failingIssuer) TTL() time.Duration { return time.Hour }
 
 // failingFinder simulates a database error unrelated to "user not found",
 // used to exercise the 500 path in Login and Me.
@@ -45,7 +48,9 @@ type fakeVerifier struct {
 	userID string
 }
 
-func (f fakeVerifier) Verify(string) (string, error) { return f.userID, nil }
+func (f fakeVerifier) Verify(string) (token.Claims, error) {
+	return token.Claims{Subject: f.userID, Role: token.RoleAdmin}, nil
+}
 
 func TestLoginHandlerSuccess(t *testing.T) {
 	h := newTestHandler(t)

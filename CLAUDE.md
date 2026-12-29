@@ -67,6 +67,27 @@ in this repo describing these routes as unauthenticated (e.g.
 are records of the decision as it stood when those specs were written — they are no longer
 the rule, same convention already used for the Go 1.22→1.25 note in section 2.
 
+**Phase 3 (2026-12, branch `feature/fase-3-implementacao`)** — decisions in
+[docs/project/fase-3/plano.md](docs/project/fase-3/plano.md) §6.4 (D1–D21), RFC-001..004 and
+ADR-001..004 under [docs/architecture/](docs/architecture/):
+- **Roles in the JWT (D2, ADR-001, [specs/cpf-authentication/](specs/cpf-authentication/))**:
+  tokens carry `role` (`admin` | `customer`). Every pre-existing JWT route now requires
+  `role=admin`; the new customer self-service routes (`GET /api/v1/customer/me`,
+  `GET /api/v1/customer/me/service-orders[/{id}]`,
+  `POST /api/v1/customer/me/service-orders/{id}/quote/approve|reject`) require
+  `role=customer` and only ever return the token subject's own data. A token with the wrong
+  role gets 403. Customer tokens are issued by the separate `automotive-workshop-lambda-auth`
+  repository (login by CPF/CNPJ, shared HS256 `JWT_SECRET` — D4, D19), never by this API.
+- **Observability ([specs/observability/](specs/observability/))**: JSON logs via `log/slog`
+  everywhere (no `log.Printf`), `X-Correlation-ID`, OpenTelemetry traces (OTLP/HTTP, off when
+  `OTEL_EXPORTER_OTLP_ENDPOINT` is unset), `GET /ready` (DB ping) and business events from
+  `service-order/adapter/telemetry`.
+- **Cloud deployment ([specs/cloud-deployment/](specs/cloud-deployment/), D14)**: `infra/`
+  and the ephemeral CI deploy were removed; the cluster (EKS) and database (RDS) live in
+  `automotive-workshop-infra-k8s` / `automotive-workshop-infra-db`, and `scripts/deploy.sh`
+  deploys to an existing cluster per environment (`homologacao`, `producao`, `local`).
+- `GET /docs` serves Swagger UI from the API itself (D17, `internal/shared/apidocs`).
+
 ## 2. Technology stack
 
 - **Language**: Go 1.26 (see [go.mod](go.mod)) — CI ([.github/workflows/ci.yml](.github/workflows/ci.yml))
@@ -102,8 +123,12 @@ the rule, same convention already used for the Go 1.22→1.25 note in section 2.
   `specs/auth/design.md` §2), `golang.org/x/crypto` (bcrypt, same feature),
   `github.com/google/uuid` (from the Customer Management feature), and
   `github.com/stretchr/testify` (test-only, adopted by Customer Management; the auth
-  feature's tests deliberately use stdlib `testing` only — both are fine, see section 11).
-  Keep this list accurate as new dependencies are added.
+  feature's tests deliberately use stdlib `testing` only — both are fine, see section 11),
+  and OpenTelemetry (`go.opentelemetry.io/otel`, `otel/sdk`, `otel/trace`,
+  `otel/exporters/otlp/otlptrace/otlptracehttp` `v1.48.0`, `contrib/.../otelhttp` `v0.73.0`
+  — Phase 3 observability, D8/RFC-004, `internal/shared/observability` only). The Phase 3
+  upgrade also raised `golang.org/x/crypto` to `v0.60.0` and `golang.org/x/net` to `v0.64.0`
+  (GO-2026-7051/7052). Keep this list accurate as new dependencies are added.
 - **HTTP**: stdlib `net/http`, using Go 1.22+'s method-aware `http.ServeMux` route patterns
   (e.g. `"POST /api/v1/customers"`, `"POST /api/v1/auth/login"`). No third-party web
   framework/router — both implemented features confirmed the stdlib mux is sufficient; do
@@ -127,30 +152,34 @@ the rule, same convention already used for the Go 1.22→1.25 note in section 2.
   (`alpine:3.24`, `adminer:6.1.1`, `swaggerapi/swagger-ui:v5.33.1`,
   `migrate/migrate:v4.20.1`, `n8nio/n8n:2.43.8`) are pinned on purpose: raise them as a reviewed change, never
   back to `:latest`.
-- **Kubernetes and IaC (Fase 2, added 2026-10-25)**: `infra/` is a Terraform root (local
-  backend) that creates a local `kind` cluster, `metrics-server` and Postgres 16 as a
-  StatefulSet (FP-35, [specs/infrastructure-provisioning/](specs/infrastructure-provisioning/));
-  `k8s/` holds the API manifests and the migration/bootstrap Jobs (FP-34,
-  [specs/kubernetes-deployment/](specs/kubernetes-deployment/)). Terraform (`>= 1.16`),
-  `kind` (via the `tehcyx/kind` provider) and `kubectl` are external tools, never Go
-  dependencies; provider versions, node image, chart and Postgres image are pinned exactly in
-  `infra/` and raised only as a reviewed change. Terraform owns the cluster, namespace,
-  metrics-server and Postgres; the deploy owns the API Secrets/ConfigMaps/Jobs — never add an
-  object to both. Never `kubectl apply -f k8s/` wholesale (order and unique Job names
-  matter), and never give the `Deployment` a `replicas` field (the HPA owns it).
+- **Kubernetes and IaC**: `k8s/` holds the API manifests and the migration/bootstrap Jobs
+  (FP-34, [specs/kubernetes-deployment/](specs/kubernetes-deployment/)); the Service is a
+  `NodePort` (30080 homologação, 30081 produção) and the readiness probe uses `/ready`.
+  **Changed in Phase 3 (D14)**: `infra/` (Terraform for a local `kind` cluster + Postgres
+  StatefulSet, FP-35) was removed — it is in git history at `4a76d16`. The cluster, namespaces,
+  metrics-server, application secrets, API Gateway and New Relic are owned by the
+  `automotive-workshop-infra-k8s` repository and the RDS database by
+  `automotive-workshop-infra-db`; the deploy (`scripts/deploy.sh`) owns the API
+  Secrets/ConfigMaps/Jobs — never add an object to both. Never `kubectl apply -f k8s/`
+  wholesale (order, unique Job names and per-environment namespace/NodePort matter), and
+  never give the `Deployment` a `replicas` field (the HPA owns it). `kubectl` (and `kind` for
+  local tests) are external tools, never Go dependencies.
 - **CI**: GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) running
   `go build ./...`, `go vet ./...`, and `go test ./...` on every push/PR.
   **CD added on 2026-10-21 (FP-36, [specs/ci-cd-pipeline/](specs/ci-cd-pipeline/))**: every
-  push/PR also builds the image (`image`, no push). A push to `main` or a manual
-  `workflow_dispatch` then runs `publish` (GHCR, lowercase name, full-SHA tag, deployed as
-  `name:<sha>@<digest>`) and `deploy` — both `needs:` the `build`, `coverage`, `migrations`,
-  `security` and `image` jobs by name, so renaming one of those jobs means updating the
-  `needs:` lists. `deploy` is an ephemeral environment inside the runner, driven by
-  [scripts/deploy.sh](scripts/deploy.sh): Terraform (`/infra`, FP-35) → migration `Job` →
-  bootstrap `Job` → `/k8s` rollout (FP-34) → authenticated smoke → evidence → destroy. Its
-  credentials are generated per run (no repository secret); the integration contract with
-  `/infra` and `/k8s` is `specs/ci-cd-pipeline/design.md` §9. Pinned: Terraform `1.16.6`,
-  `kubectl` `v1.36.5` — raise them as a reviewed change, like the image pins above.
+  push/PR also builds the image (`image`, no push). `publish` (GHCR, lowercase name, full-SHA
+  tag, deployed as `name:<sha>@<digest>`) and `deploy` both `needs:` the `build`, `coverage`,
+  `migrations`, `security` and `image` jobs by name, so renaming one of those jobs means
+  updating the `needs:` lists. **Changed in Phase 3 ([specs/cloud-deployment/](specs/cloud-deployment/))**:
+  `publish` runs on a push to `develop` or `main` (or a manual run); `deploy` targets the
+  persistent EKS environment of the branch (`develop` → `homologacao`, `main` → `producao`,
+  GitHub Environments with the AWS Academy `AWS_*` credentials, which expire with the ~4 h lab
+  session — D1) and only runs when the repository variable `CLOUD_DEPLOY_ENABLED` is `true`
+  (otherwise `deploy-skipped` records it). [scripts/deploy.sh](scripts/deploy.sh) stages:
+  check → kubeconfig → config (secrets from Secrets Manager) → migration `Job` → bootstrap
+  `Job` → rollout → authenticated smoke → evidence; no Terraform, no destroy, no
+  `simulate_migration_failure`. Pinned: `kubectl` `v1.36.5` — raise it as a reviewed change,
+  like the image pins above.
 
 ## 3. Project structure
 
@@ -158,10 +187,13 @@ the rule, same convention already used for the Go 1.22→1.25 note in section 2.
 cmd/api/main.go             → HTTP entrypoint, wires up the server and registers feature routes
 cmd/bootstrap-admin/        → one-off command creating the first admin user on a migrated
                                database (specs/database-migrations/, section 13)
+docs/architecture/          → Phase 3 RFCs/ADRs, component/sequence diagrams, database
+                               justification + ER diagram
 migrations/                 → versioned schema migrations (golang-migrate), section 14
 scripts/                    → coverage.sh, security-scan.sh, migrate.sh, smoke.sh,
-                               deploy.sh + deploy-smoke.sh (staged Kubernetes deploy, used
-                               by CI and for the demonstration environment — FP-36)
+                               deploy.sh + deploy-smoke.sh (staged deploy to an existing
+                               cluster per environment — FP-36, specs/cloud-deployment/),
+                               k8s-evidence.sh, iac-validate.sh
 internal/features/          → one folder per business feature (vertical slice)
   features/auth/            → implemented slice: handler + service + repository + model
                                (login, /me; unit-tested)
@@ -171,9 +203,9 @@ internal/features/          → one folder per business feature (vertical slice)
                                (service catalog CRUD over /api/v1/services; unit- and
                                integration-tested)
   features/service-order/   → implemented slice in Clean Architecture layers (section 9.1):
-                               domain/, usecase/ (ports.go), adapter/{postgres,httpapi,
-                               notifier}/; architecture_test.go enforces the dependency
-                               rule (specs/service-order-architecture-refactor/)
+                               domain/, usecase/ (ports.go, signals.go), adapter/{postgres,
+                               httpapi,notifier,telemetry}/; architecture_test.go enforces
+                               the dependency rule (specs/service-order-architecture-refactor/)
   features/user/            → placeholder slice: only has doc.go, no implementation yet.
                                NOTE: unrelated to auth's `users` database table — this is a
                                distinct, not-yet-specified future feature; don't conflate them.
@@ -187,7 +219,10 @@ internal/shared/            → cross-cutting code reused across features — im
                                document (CPF/CNPJ), config (env var loading),
                                money (exact Cents value type for every price/total:
                                JSON + bounded arithmetic, stdlib only — never float64;
-                               specs/monetary-value-precision/)
+                               specs/monetary-value-precision/),
+                               observability (slog JSON logger, correlation id, OTel
+                               tracing, /ready — specs/observability/),
+                               apidocs (Swagger UI at /docs)
 internal/handlers_test/     → handler/integration tests — implemented (auth_test.go,
                                customer_test.go, service_catalog_test.go), each skipped
                                independently when DATABASE_URL is unset
@@ -195,9 +230,9 @@ docs/                       → domain model (entities.md), schema reference (sc
                                produced by migrations/, no longer executed) and dev seed
                                (seed.sql)
 .github/workflows/ci.yml    → CI pipeline
-.github/workflows/iac.yml   → static validation of infra/ and k8s/ (scripts/iac-validate.sh)
-infra/                      → Terraform: kind cluster, metrics-server, Postgres StatefulSet (FP-35)
+.github/workflows/iac.yml   → static validation of k8s/ and the deploy scripts (scripts/iac-validate.sh)
 k8s/                        → API Deployment/Service/ConfigMap/HPA + migration/bootstrap Jobs (FP-34)
+tools/otel/                 → local OpenTelemetry Collector config (Compose profile observability)
 Dockerfile, .dockerignore, docker-compose.yml, .env.example → containerized local environment
 ```
 
@@ -316,15 +351,16 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
   `make migrate-verify`): on throwaway containers, checks the migration chain against
   `docs/data-model/schema.sql`, re-run/no-op, full down/up, Fase 1 adoption with data preserved,
   refusal of a non-matching database, and failure/recovery. See section 14.
-- `scripts/iac-validate.sh` (`make iac-validate`) — `terraform fmt`/`validate` on `infra/`
-  and a render of `k8s/` identical to the deploy's, checked with `kubeconform -strict` plus
-  the repository rules (no `replicas`, no Namespace/populated Secret in `k8s/`). Run in CI by
-  `.github/workflows/iac.yml` on changes to `infra/**`/`k8s/**`, together with `shellcheck`.
+- `scripts/iac-validate.sh` (`make iac-validate`) — renders `k8s/` exactly as the deploy
+  does for `homologacao` and `producao` (`scripts/deploy.sh check`) and checks it with
+  `kubeconform -strict` (Kubernetes 1.35) plus the repository rules (NodePort, readiness on
+  `/ready`, no `replicas`, no Namespace/populated Secret in `k8s/`). Run in CI by
+  `.github/workflows/iac.yml`, together with `shellcheck` on the deploy scripts. Terraform
+  validation moved to the infrastructure repositories.
 - `image` — builds the `Dockerfile` on every push/PR without pushing; `publish`/`deploy`
-  only on `main`/manual and only after every check above passed (section 2's CD note).
-  `scripts/deploy.sh check` validates the `/infra` + `/k8s` contract and renders the
-  manifests without a cluster; `scripts/deploy.sh destroy` refuses outside CI unless
-  `DEPLOY_CONFIRM_DESTROY=yes`.
+  only on `develop`/`main`/manual and only after every check above passed (section 2's CD
+  note). `scripts/deploy.sh check` (`make deploy-check`) validates the environment and
+  renders the manifests without a cluster.
 - No general-purpose linter is configured (no `.golangci.yml`, no `golangci-lint`, no
   `.editorconfig`). **Still to be defined**: whether a more complete linter (e.g.
   `golangci-lint`) will be adopted. Until then, follow `gofmt`/`go vet` as the minimum
@@ -396,10 +432,13 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
 - **Authentication/middleware**: JWT (HS256) authentication is implemented —
   `internal/shared/token` issues/verifies tokens, `internal/shared/middleware.RequireAuth`
   protects routes not explicitly listed as public in `cmd/api/main.go`. See
-  [specs/auth/design.md](specs/auth/design.md) for the full contract. Role/permission-based
-  authorization (403) is still **to be defined** — not implemented in the MVP: a valid token
-  from any user can still reach every protected route regardless of who they are. Every
-  feature's routes are wrapped in `RequireAuth` as of 2026-08-26 (Customer Management and
+  [specs/auth/design.md](specs/auth/design.md) for the full contract. **Since Phase 3
+  (ADR-001)**, tokens carry a `role` claim and routes are wrapped in
+  `middleware.RequireAuthWithRole(tokens, token.RoleAdmin)` (every pre-existing protected
+  route) or `RequireAuthWithRole(tokens, token.RoleCustomer)` (`/api/v1/customer/me*`); a
+  valid token with the wrong role gets 403 in the `httpx` envelope (code `FORBIDDEN`). There
+  is still no finer-grained permission model: any `admin` token reaches every admin route.
+  Every feature's routes are wrapped in `RequireAuth` as of 2026-08-26 (Customer Management and
   Service Order Opening's creation route were the last two — see section 1's note); the only
   intentional exceptions are the public routes listed in `cmd/api/main.go` (health, login),
   Service Order Tracking's own route and the customer quote approve/reject routes, which
@@ -526,9 +565,11 @@ builds, and what CI's `coverage` job builds with `scripts/migrate.sh up` + the s
 - **Authentication is implemented**: JWT (HS256), via `internal/shared/token` +
   `internal/shared/middleware.RequireAuth` — see section 8 and
   [specs/auth/design.md](specs/auth/design.md). Passwords are hashed with bcrypt (never
-  stored or logged in plain text). **Authorization (roles/permissions, HTTP 403) is still
-  not implemented** — a valid token is currently sufficient to reach any protected route;
-  do not assume a role/permission scheme unless it is specified in `specs/`.
+  stored or logged in plain text). **Authorization is role-based since Phase 3** (`admin` /
+  `customer`, 403 on the wrong role — ADR-001, [specs/cpf-authentication/](specs/cpf-authentication/)).
+  Customer routes must derive the customer from the token subject, never from a path or body
+  parameter, and answer 404 for another customer's resource. Never log a CPF/CNPJ (the
+  customer login input). Do not assume finer-grained permissions unless specified in `specs/`.
 - Follow general security best practices (OWASP Top 10) in any new code: avoid XSS, SQL
   injection, exposure of sensitive data in logs/errors, and do not disable security checks
   (e.g. `sslmode=disable` in production) without an explicit, documented decision. Never log
@@ -649,6 +690,6 @@ silently — see section 8 for detail):
    401/500 bodies of the auth routes — a behavioral change that needs its own decision.
 2. ~~Whether/when the Customer Management routes should be wrapped in
    `middleware.RequireAuth`~~ — **resolved 2026-08-26**: they are now wrapped, along with
-   Service Order Opening's creation route, per section 1's note. What remains open is
-   role/permission-based authorization (section 13): a valid token still grants access to
-   every protected route regardless of who holds it.
+   Service Order Opening's creation route, per section 1's note. Role-based authorization
+   (`admin`/`customer`) was added in Phase 3 (ADR-001); finer-grained permissions among
+   administrators remain undefined.

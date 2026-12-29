@@ -58,7 +58,7 @@ func testServer(t *testing.T) (*httptest.Server, *pgxpool.Pool, string) {
 	t.Cleanup(pool.Close)
 
 	tokens := token.NewManager("integration-test-secret", time.Hour)
-	requireAuth := middleware.RequireAuth(tokens)
+	requireAuth := middleware.RequireAuthWithRole(tokens, token.RoleAdmin)
 	authHandler := auth.NewHandler(auth.NewService(auth.NewRepository(pool), tokens))
 
 	repository := customer.NewPostgresCustomerRepository(pool)

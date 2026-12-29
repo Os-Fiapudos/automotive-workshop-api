@@ -52,10 +52,54 @@ type Queries struct {
 	vehicles   VehicleLookup
 	projection ServiceOrderQueryStore
 	quotes     QuoteReader
+	byCustomer CustomerOrderLister
 }
 
 func NewQueries(orders OrderFinder, codes OrderCodeFinder, customers CustomerLookup, vehicles VehicleLookup, projection ServiceOrderQueryStore, quotes QuoteReader) *Queries {
 	return &Queries{orders: orders, codes: codes, customers: customers, vehicles: vehicles, projection: projection, quotes: quotes}
+}
+
+// WithCustomerOrders sets the per-customer listing port the customer routes
+// need (specs/cpf-authentication/ BR11) and returns the same use case.
+func (queries *Queries) WithCustomerOrders(lister CustomerOrderLister) *Queries {
+	queries.byCustomer = lister
+	return queries
+}
+
+// ListForCustomer lists every service order of customerID, most recent first.
+func (queries *Queries) ListForCustomer(ctx context.Context, customerID uuid.UUID, page, pageSize int) ([]*ServiceOrderListItem, int, error) {
+	if queries.byCustomer == nil {
+		return nil, 0, errors.New("customer order listing is not configured")
+	}
+	return queries.byCustomer.ListServiceOrdersByCustomer(ctx, customerID, page, pageSize)
+}
+
+// GetDetailForCustomer is GetDetail restricted to customerID's own orders: an
+// order of another customer is domain.ErrServiceOrderNotFound, the same as an
+// order that does not exist (specs/cpf-authentication/ BR11).
+func (queries *Queries) GetDetailForCustomer(ctx context.Context, customerID, id uuid.UUID) (*ServiceOrderDetail, error) {
+	order, err := queries.orders.FindServiceOrderByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return queries.ownDetail(ctx, customerID, order)
+}
+
+// GetDetailByCodeForCustomer is GetDetailByCode restricted to customerID's own
+// orders, like GetDetailForCustomer.
+func (queries *Queries) GetDetailByCodeForCustomer(ctx context.Context, customerID uuid.UUID, code int64) (*ServiceOrderDetail, error) {
+	order, err := queries.codes.FindServiceOrderByCode(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	return queries.ownDetail(ctx, customerID, order)
+}
+
+func (queries *Queries) ownDetail(ctx context.Context, customerID uuid.UUID, order *domain.ServiceOrder) (*ServiceOrderDetail, error) {
+	if order.CustomerID != customerID {
+		return nil, domain.ErrServiceOrderNotFound
+	}
+	return queries.buildDetail(ctx, order)
 }
 
 // List retrieves a filtered, paginated page of service orders. With no

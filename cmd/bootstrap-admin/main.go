@@ -4,18 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
+	"os"
 	"time"
 
 	"automotive-workshop-api/internal/features/auth"
 	"automotive-workshop-api/internal/shared/config"
 	"automotive-workshop-api/internal/shared/database"
+	"automotive-workshop-api/internal/shared/observability"
 )
 
 func main() {
-	log.SetPrefix("bootstrap-admin: ")
+	logging := config.LoadLogging()
+	slog.SetDefault(observability.NewLogger(os.Stdout, observability.LoggerConfig{
+		Service:     "bootstrap-admin",
+		Environment: logging.AppEnv,
+		Level:       logging.LogLevel,
+	}))
 	if err := run(); err != nil {
-		log.Fatal(err)
+		slog.Error("bootstrap-admin failed", "event", "bootstrap_admin.failed", "error", err.Error())
+		os.Exit(1)
 	}
 }
 
@@ -49,9 +57,9 @@ func run() error {
 	}
 
 	if result.Created {
-		log.Printf("administrative user created (code %d)", result.Code)
+		slog.Info("administrative user created", "event", "bootstrap_admin.created", "code", result.Code)
 	} else {
-		log.Printf("an administrative user with this e-mail already exists - left unchanged (password not modified)")
+		slog.Info("an administrative user with this e-mail already exists - left unchanged (password not modified)", "event", "bootstrap_admin.unchanged")
 	}
 	return nil
 }

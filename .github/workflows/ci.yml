@@ -1,16 +1,12 @@
 name: CI
-# Pushes and pull requests run the checks and an image build. Publishing the image and the
-# deploy run only on a push to main or a manual run, and only after the four checks pass
-# (specs/ci-cd-pipeline/design.md §1).
+# Pushes and pull requests run the checks and an image build. Publishing the image runs on a
+# push to develop or main (or a manual run), after every check passed; the deploy then goes
+# to homologacao (develop) or producao (main) on EKS — only once the repository variable
+# CLOUD_DEPLOY_ENABLED is "true" (specs/cloud-deployment/ BR2, BR5, BR6; design.md §3.2).
 on:
   push:
   pull_request:
   workflow_dispatch:
-    inputs:
-      simulate_migration_failure:
-        description: "Add a migration that always fails (ephemeral environment only) to prove a failed migration blocks the rollout"
-        type: boolean
-        default: false
 
 # Least privilege: every job reads the repository only, unless it asks for more below.
 permissions:
@@ -147,12 +143,14 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # Publishes the image only after the four checks and the image build passed, and only on a
-  # push to main or a manual run (BR1, BR3, BR4). Lowercase name, full-SHA tag; the deploy
-  # gets the immutable reference name:<sha>@<digest>.
+  # Publishes the image only after every check and the image build passed, on a push to
+  # develop or main or a manual run (BR1, BR3, BR4 of specs/ci-cd-pipeline/; BR2 of
+  # specs/cloud-deployment/). Lowercase name, full-SHA tag; the deploy gets the immutable
+  # reference name:<sha>@<digest>. The registry stays GHCR until the team decides otherwise
+  # (specs/cloud-deployment/requirements.md §5 item 3).
   publish:
     needs: [build, coverage, migrations, security, image]
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -191,60 +189,55 @@ jobs:
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "Published \`$image\`" >> "$GITHUB_STEP_SUMMARY"
 
-  # Ephemeral validation environment inside the runner: Terraform creates the cluster and
-  # Postgres, the migration Job must complete before anything is rolled out, the smoke test
-  # logs in with the administrator bootstrapped on the fresh database, evidence is collected,
-  # and the environment is destroyed whatever happened (design.md §3). Every credential is
-  # generated for this run only; no repository secret is used.
+  # Deploys the published image to one environment of the EKS cluster
+  # (specs/cloud-deployment/design.md §3.2): develop → homologacao, main → producao. The
+  # cluster, the namespaces, the database and the secrets already exist (they belong to
+  # automotive-workshop-infra-k8s and automotive-workshop-infra-db); the order is the one of
+  # Phase 2 — migration Job, bootstrap Job, rollout, authenticated smoke (ADR-004). AWS
+  # credentials are the Learner Lab's temporary ones, stored in the GitHub Environment and
+  # renewed by the team before a deploy (BR5: they expire after ~4 h). Nothing is destroyed.
   deploy:
     needs: [build, coverage, migrations, security, image, publish]
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: vars.CLOUD_DEPLOY_ENABLED == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: read
-      packages: read
     environment:
-      name: ci-ephemeral
+      name: ${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
     concurrency:
-      group: deploy-ci-ephemeral
+      group: deploy-${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
       cancel-in-progress: false
     env:
+      DEPLOY_ENV: ${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
       DEPLOY_ID: ci-${{ github.run_id }}-${{ github.run_attempt }}
-      DEPLOY_EPHEMERAL: "true"
       IMAGE: ${{ needs.publish.outputs.image }}
-      SIMULATE_MIGRATION_FAILURE: ${{ github.event_name == 'workflow_dispatch' && inputs.simulate_migration_failure }}
-      TF_IN_AUTOMATION: "1"
-      TF_INPUT: "0"
+      SECRETS_SOURCE: aws
+      EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      # Optional: traces to New Relic (D8) and the quote e-mail (Resend).
+      NEW_RELIC_LICENSE_KEY: ${{ secrets.NEW_RELIC_LICENSE_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      RESEND_FROM_EMAIL: ${{ vars.RESEND_FROM_EMAIL }}
+      # A long-lived read:packages token for the pull Secret: the job's GITHUB_TOKEN dies
+      # with the job, and pods restarted later (HPA, node replacement) must still pull.
+      # Without it, the GHCR package must be public.
+      REGISTRY_USERNAME: ${{ vars.GHCR_PULL_USERNAME }}
+      REGISTRY_PASSWORD: ${{ secrets.GHCR_PULL_TOKEN }}
     steps:
       - uses: actions/checkout@v5
-      # The wrapper copies Terraform's stdout into step outputs; scripts/deploy.sh filters
-      # that output itself (design.md §6.3).
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: 1.16.6
-          terraform_wrapper: false
       - uses: azure/setup-kubectl@v5
         with:
           version: v1.36.5
-      - name: Generate ephemeral credentials
-        run: |
-          for name in POSTGRES_PASSWORD JWT_SECRET EXTERNAL_NOTIFICATION_SECRET \
-                      EXTERNAL_STATUS_UPDATE_SECRET ADMIN_PASSWORD; do
-            value=$(openssl rand -hex 32)
-            echo "::add-mask::$value"
-            echo "$name=$value" >> "$GITHUB_ENV"
-          done
-          echo "ADMIN_EMAIL=admin@$DEPLOY_ID.ci.invalid" >> "$GITHUB_ENV"
-          echo "Environment \`$DEPLOY_ID\` - image \`$IMAGE\`"
-      - name: Check the deploy contract (FP-34 /k8s, FP-35 /infra)
+      # The aws CLI is preinstalled on GitHub's Ubuntu runners.
+      - name: Check the deploy contract and render the manifests
         run: scripts/deploy.sh check
-      - name: Provision the cluster and Postgres (Terraform) and wait for Postgres
-        run: scripts/deploy.sh infra
-      - name: Create configuration and secrets
-        env:
-          REGISTRY_USERNAME: ${{ github.actor }}
-          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+      - name: Kubeconfig for the EKS cluster
+        run: scripts/deploy.sh kubeconfig
+      - name: Create configuration and secrets (from AWS Secrets Manager)
         run: scripts/deploy.sh config
       - name: Run the migration Job (a failure blocks the rollout)
         run: scripts/deploy.sh migrate
@@ -265,6 +258,20 @@ jobs:
           name: deploy-evidence-${{ env.DEPLOY_ID }}
           path: deploy-evidence/
           if-no-files-found: warn
-      - name: Destroy the ephemeral environment
-        if: always()
-        run: scripts/deploy.sh destroy
+
+  # While the AWS environment is not configured, a push to develop/main must stay green and
+  # say why nothing was deployed (specs/cloud-deployment/ BR6).
+  deploy-skipped:
+    needs: [publish]
+    if: vars.CLOUD_DEPLOY_ENABLED != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain the skipped deploy
+        run: |
+          {
+            echo "### Cloud deploy skipped"
+            echo
+            echo "The image was published, but the repository variable \`CLOUD_DEPLOY_ENABLED\` is not \`true\`,"
+            echo "so nothing was deployed to EKS. Set it once the AWS environment, the GitHub Environments"
+            echo "(\`homologacao\`, \`producao\`) and their secrets exist — see specs/cloud-deployment/."
+          } >> "$GITHUB_STEP_SUMMARY"

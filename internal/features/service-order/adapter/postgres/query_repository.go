@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -181,4 +182,67 @@ func (repository *Repository) ListServiceOrders(ctx context.Context, filter usec
 	}
 
 	return items, total, nil
+}
+
+// ListServiceOrdersByCustomer implements usecase.CustomerOrderLister
+// (specs/cpf-authentication/ BR11): every order of customerID, any status,
+// most recent first. customerID is always the authenticated token's subject,
+// never user input, and is bound as a parameter like every other value.
+func (repository *Repository) ListServiceOrdersByCustomer(ctx context.Context, customerID uuid.UUID, page, pageSize int) ([]*usecase.ServiceOrderListItem, int, error) {
+	rows, err := repository.pool.Query(ctx, `
+		SELECT so.id, so.code, so.customer_id, so.vehicle_id, so.opened_at, so.status, so.notes, so.created_at, so.updated_at,
+		       c.id, c.code, c.name, c.status = 'ACTIVE', c.document, c.phone,
+		       v.id, v.code, v.license_plate, v.customer_id, v.status = 'ACTIVE', v.brand, v.model, v.year, v.color,
+		       COUNT(*) OVER() AS total
+		FROM service_orders so
+		JOIN customers c ON c.id = so.customer_id
+		JOIN vehicles v ON v.id = so.vehicle_id
+		WHERE so.customer_id = $1
+		ORDER BY so.opened_at DESC, so.code DESC
+		LIMIT $2 OFFSET $3`,
+		customerID, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	var items []*usecase.ServiceOrderListItem
+	total := 0
+	for rows.Next() {
+		order := &domain.ServiceOrder{}
+		customer := &usecase.CustomerRef{}
+		vehicle := &usecase.VehicleRef{}
+		if err := rows.Scan(
+			&order.ID, &order.Code, &order.CustomerID, &order.VehicleID, &order.OpenedAt, &order.Status, &order.Notes, &order.CreatedAt, &order.UpdatedAt,
+			&customer.ID, &customer.Code, &customer.Name, &customer.Active, &customer.Document, &customer.Phone,
+			&vehicle.ID, &vehicle.Code, &vehicle.LicensePlate, &vehicle.CustomerID, &vehicle.Active, &vehicle.Brand, &vehicle.Model, &vehicle.Year, &vehicle.Color,
+			&total,
+		); err != nil {
+			return nil, 0, err
+		}
+		items = append(items, &usecase.ServiceOrderListItem{Order: order, Customer: customer, Vehicle: vehicle})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// StatusEnteredAt implements usecase.StatusTimeline (specs/observability/
+// design.md §3): the first history entry whose new_status is status is the
+// moment the order entered it — the lifecycle never returns to a status, and
+// same-status entries (creation, quote_composed) are never earlier than the
+// entry into that status.
+func (repository *Repository) StatusEnteredAt(ctx context.Context, orderID uuid.UUID, status domain.Status) (time.Time, error) {
+	var enteredAt *time.Time
+	if err := repository.pool.QueryRow(ctx,
+		`SELECT min(occurred_at) FROM service_order_history WHERE service_order_id = $1 AND new_status = $2`,
+		orderID, string(status),
+	).Scan(&enteredAt); err != nil {
+		return time.Time{}, err
+	}
+	if enteredAt == nil {
+		return time.Time{}, nil
+	}
+	return *enteredAt, nil
 }

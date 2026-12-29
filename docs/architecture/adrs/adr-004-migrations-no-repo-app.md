@@ -2,7 +2,7 @@
 
 - **Status:** Rascunho
 - **Data:** 2026-12-16
-- **Dúvidas:** D6 (`PLANO_FASE_3.md` §6.1)
+- **Dúvidas:** D6 (`docs/project/fase-3/plano.md` §6.1)
 
 ## Contexto
 Com o banco provisionado por um repositório próprio (`automotive-workshop-infra-db`), é preciso

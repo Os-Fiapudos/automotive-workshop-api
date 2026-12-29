@@ -52,7 +52,7 @@ implementation being far enough along to describe or demo truthfully.
 ## 6. PDF (`design.md` §5)
 
 - [x] Assemble: repository link (access already granted, task 1), finalized architecture
-      diagram, video link. 2026-11-03: `entrega-fase-2.pdf` at the repository root (not
+      diagram, video link. 2026-11-03: `entrega-fase-2.pdf` at the repository root (now versioned as `docs/project/fase-2/entrega.pdf`; then not
       versioned), with the team members and RMs; access for task 1 still to be confirmed.
 - [ ] Upload to the student portal before the deadline.
 

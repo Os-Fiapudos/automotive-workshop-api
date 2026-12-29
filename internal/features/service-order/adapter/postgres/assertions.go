@@ -23,4 +23,6 @@ var (
 	_ usecase.ServiceOrderQueryStore = (*Repository)(nil)
 	_ usecase.StockLedger            = (*Repository)(nil)
 	_ usecase.ExecutionMetricsReader = (*Repository)(nil)
+	_ usecase.CustomerOrderLister    = (*Repository)(nil)
+	_ usecase.StatusTimeline         = (*Repository)(nil)
 )
