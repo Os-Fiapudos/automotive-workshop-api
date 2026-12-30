@@ -79,6 +79,22 @@ func Load() (Config, error) {
 	}, nil
 }
 
+// LoggingConfig is the optional observability configuration
+// (specs/observability/): APP_ENV names the environment (e.g. local,
+// homologacao, producao) stamped on every log line and span, LOG_LEVEL is
+// debug, info (default), warn or error. Read apart from Load so the logger
+// exists before Load can fail. Tracing reads the standard OTEL_* variables
+// itself.
+type LoggingConfig struct {
+	AppEnv   string
+	LogLevel string
+}
+
+// LoadLogging reads APP_ENV and LOG_LEVEL; both are optional.
+func LoadLogging() LoggingConfig {
+	return LoggingConfig{AppEnv: os.Getenv("APP_ENV"), LogLevel: os.Getenv("LOG_LEVEL")}
+}
+
 // AdminBootstrapConfig is what cmd/bootstrap-admin needs
 // (specs/database-migrations/design.md §7.1).
 type AdminBootstrapConfig struct {

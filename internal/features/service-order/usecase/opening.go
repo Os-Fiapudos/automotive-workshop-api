@@ -61,10 +61,18 @@ type Opening struct {
 	vehicles  VehicleLookup
 	catalog   ServiceCatalogLookup
 	products  ProductLookup
+	signaling
 }
 
 func NewOpening(orders OrderCreator, customers CustomerLookup, vehicles VehicleLookup, catalog ServiceCatalogLookup, products ProductLookup) *Opening {
 	return &Opening{orders: orders, customers: customers, vehicles: vehicles, catalog: catalog, products: products}
+}
+
+// WithSignals sets the observability port (specs/observability/ BR8) and
+// returns the same use case, so it chains onto NewOpening at wiring time.
+func (opening *Opening) WithSignals(signals Signals) *Opening {
+	opening.signaling = newSignaling(signals, nil)
+	return opening
 }
 
 // Create resolves the customer and vehicle referenced by input, validates
@@ -112,6 +120,7 @@ func (opening *Opening) Create(ctx context.Context, input CreateInput) (*CreateR
 	if err != nil {
 		return nil, err
 	}
+	opening.emitter().OrderCreated(ctx, OrderCreatedSignal{OrderCode: order.Code, Status: order.Status})
 
 	requestedServices, err := opening.catalog.FindServicesByIDs(ctx, requestedServiceIDs)
 	if err != nil {

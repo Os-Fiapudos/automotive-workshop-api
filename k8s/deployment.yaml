@@ -65,12 +65,15 @@ spec:
             periodSeconds: 2
             timeoutSeconds: 2
             failureThreshold: 15
+          # Readiness checks the database (/ready pings it with a 2 s limit — D21,
+          # specs/observability/ BR6): a pod that lost the database leaves the Service and
+          # the NLB target, while liveness (/health) keeps it from being restarted for it.
           readinessProbe:
             httpGet:
-              path: /health
+              path: /ready
               port: http
             periodSeconds: 5
-            timeoutSeconds: 2
+            timeoutSeconds: 3
             failureThreshold: 3
           livenessProbe:
             httpGet:
@@ -80,8 +83,9 @@ spec:
             timeoutSeconds: 2
             failureThreshold: 3
           lifecycle:
-            # The API does not handle SIGTERM; the delay lets the Service stop routing to
-            # this pod before the process is stopped (design.md §3).
+            # The delay lets the Service/NLB stop routing to this pod before SIGTERM; the
+            # API then drains in-flight requests for up to 20 s (specs/observability/ BR7),
+            # inside terminationGracePeriodSeconds (5 + 20 < 30).
             preStop:
               exec:
                 command: ["/bin/sleep", "5"]

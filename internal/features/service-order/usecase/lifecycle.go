@@ -54,6 +54,7 @@ type Lifecycle struct {
 	quotes                     QuoteReader
 	executions                 ExecutionLister
 	externalStatusUpdateSecret string
+	signaling
 }
 
 func NewLifecycle(orders OrderFinder, transitions StatusTransitionStore, quotes QuoteReader, executions ExecutionLister) *Lifecycle {
@@ -66,6 +67,13 @@ func NewLifecycle(orders OrderFinder, transitions StatusTransitionStore, quotes 
 // case, so it chains onto NewLifecycle at wiring time.
 func (lifecycle *Lifecycle) WithExternalStatusUpdateSecret(secret string) *Lifecycle {
 	lifecycle.externalStatusUpdateSecret = secret
+	return lifecycle
+}
+
+// WithSignals sets the observability port and the status timeline used to
+// measure the time spent in each status (specs/observability/ BR9).
+func (lifecycle *Lifecycle) WithSignals(signals Signals, timeline StatusTimeline) *Lifecycle {
+	lifecycle.signaling = newSignaling(signals, timeline)
 	return lifecycle
 }
 
@@ -91,9 +99,11 @@ func (lifecycle *Lifecycle) startDiagnosis(ctx context.Context, serviceOrderID u
 		return nil, "", err
 	}
 
+	enteredAt := lifecycle.enteredAt(ctx, order.ID, previousStatus)
 	if err := lifecycle.transitions.StartDiagnosis(ctx, order, notes); err != nil {
 		return nil, "", err
 	}
+	lifecycle.statusChanged(ctx, order, previousStatus, enteredAt)
 
 	return order, previousStatus, nil
 }
@@ -134,9 +144,11 @@ func (lifecycle *Lifecycle) finalizeOrder(ctx context.Context, serviceOrderID uu
 	if err := order.Finalize(); err != nil {
 		return nil, "", err
 	}
+	enteredAt := lifecycle.enteredAt(ctx, order.ID, previousStatus)
 	if err := lifecycle.transitions.FinalizeOrder(ctx, order, notes); err != nil {
 		return nil, "", err
 	}
+	lifecycle.statusChanged(ctx, order, previousStatus, enteredAt)
 	return order, previousStatus, nil
 }
 
@@ -194,9 +206,11 @@ func (lifecycle *Lifecycle) deliverOrder(ctx context.Context, serviceOrderID uui
 	if err := order.Deliver(); err != nil {
 		return nil, "", err
 	}
+	enteredAt := lifecycle.enteredAt(ctx, order.ID, previousStatus)
 	if err := lifecycle.transitions.DeliverOrder(ctx, order, notes); err != nil {
 		return nil, "", err
 	}
+	lifecycle.statusChanged(ctx, order, previousStatus, enteredAt)
 	return order, previousStatus, nil
 }
 

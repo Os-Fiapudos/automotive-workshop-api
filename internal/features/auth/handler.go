@@ -3,7 +3,7 @@ package auth
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"automotive-workshop-api/internal/shared/httpx"
@@ -51,7 +51,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		// err carries no password/token (BR5) — safe to log.
-		log.Printf("auth: login failed: %v", err)
+		slog.ErrorContext(r.Context(), "auth: login failed", "error", err.Error())
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL_ERROR", "internal error")
 		return
 	}
@@ -74,7 +74,7 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("auth: me failed: %v", err)
+		slog.ErrorContext(r.Context(), "auth: me failed", "error", err.Error())
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL_ERROR", "internal error")
 		return
 	}

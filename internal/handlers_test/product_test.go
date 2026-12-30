@@ -48,7 +48,7 @@ func testProductServer(t *testing.T) (*httptest.Server, *pgxpool.Pool, string) {
 
 	jwtSecret := "integration-test-secret"
 	tokens := token.NewManager(jwtSecret, time.Hour)
-	requireAuth := middleware.RequireAuth(tokens)
+	requireAuth := middleware.RequireAuthWithRole(tokens, token.RoleAdmin)
 
 	productRepository := product.NewPostgresProductRepository(pool)
 	productService := product.NewProductService(productRepository)

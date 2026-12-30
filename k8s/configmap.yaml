@@ -12,3 +12,9 @@ metadata:
 data:
   PORT: "8080"
   JWT_TTL: "1h"
+  # Observability (specs/observability/). APP_ENV is added per environment by
+  # scripts/deploy.sh. The OTLP endpoint and the New Relic key go in the Secret, and only
+  # when configured: without an endpoint, tracing is off.
+  LOG_LEVEL: "info"
+  OTEL_SERVICE_NAME: "automotive-workshop-api"
+  OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf"

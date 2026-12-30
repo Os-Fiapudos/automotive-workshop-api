@@ -8,6 +8,8 @@
 !go.sum
 !cmd
 !internal
+# Served by the API at /docs/openapi.yaml (D17) - only this file of docs/.
+!docs/api/openapi.yaml
 # Tests are not compiled into the image; leaving them out also keeps a test-only
 # change from invalidating the build layer.
 **/*_test.go

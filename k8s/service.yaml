@@ -1,5 +1,8 @@
-# In-cluster entry point of the API (specs/kubernetes-deployment/design.md §4). The demo
-# reaches it with `kubectl port-forward svc/automotive-workshop-api 8080:8080`.
+# Entry point of the API (specs/kubernetes-deployment/design.md §4). NodePort since Phase 3
+# (ADR-003, specs/cloud-deployment/design.md §3.3): the API Gateway reaches it through a VPC
+# link and an internal NLB whose target group points at this port on the nodes.
+# scripts/deploy.sh replaces nodePort per environment (30080 homologacao, 30081 producao);
+# the port-forward used by the smoke test still works unchanged.
 apiVersion: v1
 kind: Service
 metadata:
@@ -10,7 +13,7 @@ metadata:
     app.kubernetes.io/component: api
     app.kubernetes.io/part-of: automotive-workshop
 spec:
-  type: ClusterIP
+  type: NodePort
   selector:
     app.kubernetes.io/name: automotive-workshop-api
     app.kubernetes.io/component: api
@@ -18,3 +21,4 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+      nodePort: 30080

@@ -24,7 +24,8 @@ func newServiceOrderUseCases(repository *orderpostgres.Repository, externalNotif
 			Customers:     repository,
 		}).WithExternalNotificationSecret(externalNotificationSecret),
 		Executions: usecase.NewExecutions(repository, repository, repository),
-		Queries:    usecase.NewQueries(repository, repository, repository, repository, repository, repository),
+		Queries: usecase.NewQueries(repository, repository, repository, repository, repository, repository).
+			WithCustomerOrders(repository),
 		StockUsage: usecase.NewStockUsage(repository, repository),
 		Metrics:    usecase.NewMetrics(repository),
 	}

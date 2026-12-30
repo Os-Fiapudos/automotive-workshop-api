@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"automotive-workshop-api/internal/shared/token"
 )
 
 // ErrInvalidCredentials is returned for unknown email AND wrong password so
@@ -17,8 +19,10 @@ type UserFinder interface {
 	FindByID(ctx context.Context, id string) (*User, error)
 }
 
+// TokenIssuer is satisfied by *token.Manager. The administrative login
+// always issues token.RoleAdmin (specs/cpf-authentication/ BR8).
 type TokenIssuer interface {
-	Generate(userID string) (string, error)
+	Generate(subject string, role token.Role) (string, error)
 	TTL() time.Duration
 }
 
@@ -47,7 +51,7 @@ func (s *Service) Login(ctx context.Context, email, password string) (LoginResul
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
 		return LoginResult{}, ErrInvalidCredentials
 	}
-	tokenString, err := s.tokens.Generate(user.ID)
+	tokenString, err := s.tokens.Generate(user.ID, token.RoleAdmin)
 	if err != nil {
 		return LoginResult{}, err
 	}
