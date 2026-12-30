@@ -6,7 +6,9 @@
 
 O enunciado pede seis demonstrações: autenticação com CPF, execução da pipeline de CI/CD,
 deploy automatizado, consumo das APIs protegidas, dashboard de monitoramento com análise ao
-vivo e logs e traces em execução. O roteiro cobre as seis em 14 minutos, com 1 minuto de folga.
+vivo e logs e traces em execução. O time decidiu seguir sem New Relic (FP-68), então o roteiro
+não tem o dashboard nem os traces: mostra os logs JSON direto do cluster e usa o tempo que
+sobrou para a escalabilidade (HPA). São 13 minutos, com 2 de folga.
 
 ## 1. Antes de gravar
 
@@ -17,22 +19,21 @@ vivo e logs e traces em execução. O roteiro cobre as seis em 14 minutos, com 1
 | A3 | Ambientes no ar | `scripts/first-deploy.sh` (primeira vez) ou o último deploy verde |
 | A4 | Endpoints em variáveis do terminal | `API=https://ls4y3n79ge.execute-api.us-east-1.amazonaws.com` (homologação; produção é `https://1p9ly86l9k.execute-api.us-east-1.amazonaws.com`) |
 | A5 | Senha do admin do ambiente | Secrets Manager `automotive-workshop/homologacao/app`, chaves `ADMIN_EMAIL` e `ADMIN_PASSWORD` |
-| A6 | Abas abertas: Actions do repositório da API, dashboard do New Relic, Logs e Distributed Tracing do New Relic, Swagger em `$API/docs` | Navegador |
+| A6 | Abas abertas: Actions do repositório da API e Swagger em `$API/docs`. Terminal com AWS CLI e `kubectl` instalados, apontando para o cluster (`aws eks update-kubeconfig --name automotive-workshop`, com as credenciais da sessão) | Navegador e terminal |
 | A7 | Um PR pequeno e pronto para mostrar a pipeline (ex.: ajuste de texto no README) | Branch a partir da `develop` |
 | A8 | Dados de exemplo fictícios: CPF `123.456.789-09`, placa `ABC1D23` | Usar sempre estes, nunca dados reais |
-| A9 | Tráfego nos últimos 30 min, para o dashboard não aparecer vazio | Rodar a parte 4 uma vez antes de gravar |
 
 ## 2. Roteiro
 
 | Tempo | Parte | O que mostrar | Requisito |
 |---|---|---|---|
-| 0:00 a 1:00 | Abertura | Diagrama de componentes (`docs/architecture/diagramas.md`): API Gateway, Lambda, EKS, RDS, New Relic. Os 4 repositórios | Contexto |
+| 0:00 a 1:00 | Abertura | Diagrama de componentes (`docs/architecture/diagramas.md`): API Gateway, Lambda, EKS, RDS. Os 4 repositórios | Contexto |
 | 1:00 a 3:30 | Pipeline de CI/CD | Abrir o PR da A7: checks rodando (build, coverage, migrations, security, image). `main` protegida: o botão de merge exige aprovação e checks. Fazer o merge na `develop` | Pipeline |
 | 3:30 a 5:30 | Deploy automatizado | O push na `develop` dispara `publish` (imagem no GHCR) e `deploy` em homologação: migração, bootstrap, rollout, smoke autenticado. Mostrar o resumo de evidências do job. `kubectl get pods,hpa -n automotive-workshop-hml` | Deploy |
 | 5:30 a 7:30 | Autenticação com CPF | Parte 4.2 abaixo: login do cliente pela Lambda, CPF inválido (400) e cliente inexistente (401) | Autenticação |
 | 7:30 a 10:00 | APIs protegidas | Parte 4.3: o token do cliente lê as próprias OS e aprova o orçamento. O mesmo token numa rota de admin recebe 403. Sem token, 401 | APIs protegidas |
-| 10:00 a 12:30 | Dashboard ao vivo | New Relic: latência, CPU e memória dos pods, volume diário de OS, tempo médio por status, falhas de integração. Mostrar a OS criada na parte 4 entrando no gráfico. Mostrar a política de alertas e o monitor de `/ready` | Dashboard |
-| 12:30 a 14:00 | Logs e traces | Logs: filtrar pelo `X-Correlation-ID` devolvido na parte 4 e mostrar a mesma requisição do gateway até a API. Traces: abrir o trace da abertura da OS, com os spans do banco | Logs e traces |
+| 10:00 a 11:30 | Logs | Parte 4.4: logs JSON da API no cluster, filtrados pelo `X-Correlation-ID` da abertura da OS (método, rota, status e latência da requisição) | Logs |
+| 11:30 a 13:00 | Escalabilidade | `NAMESPACE=automotive-workshop-hml scripts/k8s-evidence.sh hpa-load`: o HPA sobe pods com a carga. `kubectl get hpa -n automotive-workshop-hml -w` em outra janela | Contexto |
 
 ## 3. Falas-chave
 
@@ -65,10 +66,10 @@ curl -s -X POST "$API/api/v1/vehicles" -H "Authorization: Bearer $TOKEN" -H 'Con
 
 curl -si -X POST "$API/api/v1/service-orders" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"customerDocument":"123.456.789-09","licensePlate":"ABC1D23","notes":"Barulho no freio"}'
-# guardar o id da OS e o X-Correlation-ID da resposta (usado na parte de logs)
+# guardar o id da OS e o X-Correlation-ID da resposta (usado na parte 4.4)
 ```
 
-Para o tempo médio por status aparecer no dashboard, avançar a OS com as requisições da pasta
+Para o cliente ter um orçamento a aprovar, avançar a OS com as requisições da pasta
 "Service orders" da collection (`docs/api/postman-collection.json`): Start diagnosis,
 Compose quote, Send quote to customer. A aprovação fica para o cliente, na parte 4.3.
 
@@ -94,8 +95,16 @@ curl -si "$API/api/v1/customers" -H "Authorization: Bearer $CUSTOMER_TOKEN" | he
 curl -si "$API/api/v1/customer/me" | head -1                                           # 401: sem token
 ```
 
-Depois da aprovação, terminar a OS com Start service execution, Finish service execution,
-Finalize e Deliver (collection), para o dashboard mostrar todos os status.
+Depois da aprovação, se sobrar tempo, terminar a OS com Start service execution, Finish
+service execution, Finalize e Deliver (collection).
+
+### 4.4 Logs
+
+```bash
+CORRELATION_ID=<X-Correlation-ID da abertura da OS, parte 4.1>
+kubectl logs -n automotive-workshop-hml deploy/automotive-workshop-api --since=30m \
+  | grep "$CORRELATION_ID" | jq .
+```
 
 ## 5. Depois de gravar
 
