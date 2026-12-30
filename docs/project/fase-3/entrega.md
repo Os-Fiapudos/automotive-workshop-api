@@ -14,7 +14,7 @@ Tech Challenge — Fase 3 · Pós-Tech FIAP Software Architecture
 | Repositório da function de autenticação (Lambda) | https://github.com/Os-Fiapudos/automotive-workshop-lambda-auth |
 | Repositório da infraestrutura Kubernetes (Terraform) | https://github.com/Os-Fiapudos/automotive-workshop-infra-k8s |
 | Repositório do banco gerenciado (Terraform) | https://github.com/Os-Fiapudos/automotive-workshop-infra-db |
-| Vídeo demonstrativo | ⟨link do YouTube, não listado⟩. Até 15 minutos: autenticação com CPF, pipeline de CI/CD, deploy automatizado, consumo das APIs protegidas, dashboard ao vivo, logs e traces |
+| Vídeo demonstrativo | ⟨link do YouTube, não listado⟩. Até 15 minutos: autenticação com CPF, pipeline de CI/CD, deploy automatizado, consumo das APIs protegidas, logs da aplicação e escalabilidade (HPA) |
 | API em homologação | https://ls4y3n79ge.execute-api.us-east-1.amazonaws.com/ (Swagger em [`/docs`](https://ls4y3n79ge.execute-api.us-east-1.amazonaws.com/docs)) |
 | API em produção | https://1p9ly86l9k.execute-api.us-east-1.amazonaws.com/ (Swagger em [`/docs`](https://1p9ly86l9k.execute-api.us-east-1.amazonaws.com/docs)) |
 
