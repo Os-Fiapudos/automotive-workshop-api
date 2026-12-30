@@ -15,7 +15,7 @@ vivo e logs e traces em execução. O roteiro cobre as seis em 14 minutos, com 1
 | A1 | Sessão do Learner Lab ativa, com mais de 1 hora restante | Página do lab |
 | A2 | Credenciais da sessão nos Environments | `automotive-workshop-infra-k8s/scripts/set-aws-credentials.sh` |
 | A3 | Ambientes no ar | `scripts/first-deploy.sh` (primeira vez) ou o último deploy verde |
-| A4 | Endpoints em variáveis do terminal | `API=<endpoint de homologação>` (sai no final do `first-deploy.sh`) |
+| A4 | Endpoints em variáveis do terminal | `API=https://ls4y3n79ge.execute-api.us-east-1.amazonaws.com` (homologação; produção é `https://1p9ly86l9k.execute-api.us-east-1.amazonaws.com`) |
 | A5 | Senha do admin do ambiente | Secrets Manager `automotive-workshop/homologacao/app`, chaves `ADMIN_EMAIL` e `ADMIN_PASSWORD` |
 | A6 | Abas abertas: Actions do repositório da API, dashboard do New Relic, Logs e Distributed Tracing do New Relic, Swagger em `$API/docs` | Navegador |
 | A7 | Um PR pequeno e pronto para mostrar a pipeline (ex.: ajuste de texto no README) | Branch a partir da `develop` |
