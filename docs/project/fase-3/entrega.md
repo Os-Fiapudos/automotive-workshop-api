@@ -2,11 +2,9 @@
 
 Tech Challenge — Fase 3 · Pós-Tech FIAP Software Architecture
 
-> **Rascunho do PDF de entrega (R24).** Falta preencher só os campos marcados com `⟨…⟩`
-> (link do vídeo e endpoints públicos, que só existem depois do deploy na AWS). Depois,
-> exportar para PDF no mesmo formato da entrega da Fase 2 (`../fase-2/entrega.pdf`) e
-> apagar esta nota. Os links de documentação apontam para a `main`: só resolvem depois do
-> merge `develop` → `main`.
+> **Rascunho do PDF de entrega (R24).** Falta preencher só o link do vídeo, marcado com
+> `⟨…⟩`. Depois, exportar para PDF no mesmo formato da entrega da Fase 2
+> (`../fase-2/entrega.pdf`) e apagar esta nota.
 
 ## Links da entrega
 
@@ -16,9 +14,9 @@ Tech Challenge — Fase 3 · Pós-Tech FIAP Software Architecture
 | Repositório da function de autenticação (Lambda) | https://github.com/Os-Fiapudos/automotive-workshop-lambda-auth |
 | Repositório da infraestrutura Kubernetes (Terraform) | https://github.com/Os-Fiapudos/automotive-workshop-infra-k8s |
 | Repositório do banco gerenciado (Terraform) | https://github.com/Os-Fiapudos/automotive-workshop-infra-db |
-| Vídeo demonstrativo | ⟨link do YouTube, não listado⟩. Até 15 minutos: autenticação com CPF, pipeline de CI/CD, deploy automatizado, consumo das APIs protegidas, dashboard ao vivo, logs e traces |
-| API em homologação | ⟨endpoint do API Gateway de homologação⟩ (Swagger em `/docs`) |
-| API em produção | ⟨endpoint do API Gateway de produção⟩ (Swagger em `/docs`) |
+| Vídeo demonstrativo | ⟨link do YouTube, não listado⟩. Até 15 minutos: autenticação com CPF, pipeline de CI/CD, deploy automatizado, consumo das APIs protegidas, logs da aplicação e escalabilidade (HPA) |
+| API em homologação | https://ls4y3n79ge.execute-api.us-east-1.amazonaws.com/ (Swagger em [`/docs`](https://ls4y3n79ge.execute-api.us-east-1.amazonaws.com/docs)) |
+| API em produção | https://1p9ly86l9k.execute-api.us-east-1.amazonaws.com/ (Swagger em [`/docs`](https://1p9ly86l9k.execute-api.us-east-1.amazonaws.com/docs)) |
 
 O usuário `soat-architecture` foi adicionado, com acesso de leitura, aos quatro repositórios.
 
